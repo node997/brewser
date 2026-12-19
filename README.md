@@ -54,8 +54,9 @@ mouse also works.
 
 Hold OK to open the menu. The grey line at the bottom shows the Brewser
 version and the last buttons it received (for example `39↓ 39↑` is Right
-pressed and released), plus any problem it hit. Send that line along with the
-site's address when you report a problem.
+pressed and released), where it thinks the cursor is and the screen size the
+TV reports, plus any problem it hit. Send that line along with the site's
+address when you report a problem.
 
 If holding OK does nothing at all on a page, Brewser isn't running there:
 restart TizenBrew and open the page again.
@@ -80,7 +81,7 @@ protection (Netflix, Disney+ and similar) don't play in a TizenBrew module.
 TizenBrew loads Brewser from GitHub through the jsDelivr CDN. New versions can
 take up to a day to reach your TV because of the CDN's cache. Restart TizenBrew
 to pick them up. To get a specific version right away, remove the module and
-add it again as `node997/brewser@1.0.1` (with the version you want).
+add it again as `node997/brewser@1.0.2` (with the version you want).
 
 ## For developers
 

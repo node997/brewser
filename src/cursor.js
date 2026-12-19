@@ -39,26 +39,74 @@ var hoverTimer = 0;
 var topPush = 0;
 var scrollCache = { t: 0, axis: '', dir: 0, el: null };
 var hidden = false;
+var placed = false;
 var onTopPush = null;
 
 function now() {
   return window.performance && performance.now ? performance.now() : Date.now();
 }
 
-function scale() {
-  return (window.innerHeight || 1080) / 1080;
+// The part of the page you can actually see, in the coordinates fixed
+// elements and clicks use. On some TVs this is smaller than the window.
+function view() {
+  var vv = window.visualViewport;
+  if (vv && vv.width > 0 && vv.height > 0) {
+    return { l: vv.offsetLeft || 0, t: vv.offsetTop || 0, w: vv.width, h: vv.height };
+  }
+  var de = document.documentElement;
+  return {
+    l: 0,
+    t: 0,
+    w: window.innerWidth || (de && de.clientWidth) || 0,
+    h: window.innerHeight || (de && de.clientHeight) || 0
+  };
 }
+
+function scale() {
+  return (view().h || 1080) / 1080;
+}
+
+// The arrow's tip, measured on the drawn cursor (once; again on resize).
+var size = 0;
 
 function hotspot() {
-  var size = 0.034 * (window.innerHeight || 1080);
-  return { x: (4 / 24) * size, y: (2.5 / 24) * size };
+  if (!size) size = els.cursor.offsetHeight;
+  var s = size || 0.04 * (view().h || 1080);
+  return { x: (4 / 24) * s, y: (2.5 / 24) * s };
 }
 
+// Plain left/top: no 3D transforms or layers that a TV could fail to draw.
 function render() {
   var h = hotspot();
-  var t = 'translate3d(' + Math.round(x - h.x) + 'px,' + Math.round(y - h.y) + 'px,0)';
-  els.cursor.style.webkitTransform = t;
-  els.cursor.style.transform = t;
+  els.cursor.style.left = Math.round(x - h.x) + 'px';
+  els.cursor.style.top = Math.round(y - h.y) + 'px';
+}
+
+// Puts the cursor in the middle of the screen once the screen has a size.
+function place() {
+  var v = view();
+  if (!v.w || !v.h) return false;
+  placed = true;
+  x = Math.round(v.l + v.w / 2);
+  y = Math.round(v.t + v.h / 2);
+  render();
+  return true;
+}
+
+// For the menu's check line: where the cursor is and what the TV reports.
+export function describe() {
+  var v = view();
+  var r = els.cursor.getBoundingClientRect();
+  var dpr = window.devicePixelRatio || 1;
+  return (
+    'cursor ' + Math.round(x) + ',' + Math.round(y) +
+    ' drawn ' + Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) +
+    (els.cursor.className !== 'cursor' ? ' (' + els.cursor.className.replace('cursor ', '') + ')' : '') +
+    ' \u00b7 view ' + Math.round(v.w) + 'x' + Math.round(v.h) +
+    (v.l || v.t ? '+' + Math.round(v.l) + '+' + Math.round(v.t) : '') +
+    ' \u00b7 window ' + window.innerWidth + 'x' + window.innerHeight +
+    ' \u00b7 dpr ' + Math.round(dpr * 100) / 100
+  );
 }
 
 function setClass() {
@@ -86,8 +134,10 @@ export function position() {
 }
 
 export function moveTo(nx, ny) {
-  x = clamp(nx, 0, window.innerWidth - 1);
-  y = clamp(ny, 0, window.innerHeight - 1);
+  var v = view();
+  placed = true;
+  x = clamp(nx, v.l, v.l + v.w - 1);
+  y = clamp(ny, v.t, v.t + v.h - 1);
   render();
   scheduleHover();
 }
@@ -170,7 +220,7 @@ function scrollBy(el, axis, amount) {
 // Scrolls a screenful at the cursor (CH up / CH down).
 export function scrollPage(dir) {
   var el = scrollTarget('y', dir);
-  if (el) scrollBy(el, 'y', dir * Math.round(window.innerHeight * 0.85));
+  if (el) scrollBy(el, 'y', dir * Math.round((view().h || window.innerHeight) * 0.85));
 }
 
 // ------------------------------------------------------------- movement
@@ -221,6 +271,7 @@ export function press(dir) {
   drop(dir);
   held[dir] = { start: t, seen: t, repeats: false, up: 0 };
   if (hidden) return;
+  if (!placed) place();
   wake();
   edgeOrMove(d[0] * step, d[1] * step, 16);
   loop();
@@ -287,12 +338,15 @@ function frame() {
 }
 
 function edgeOrMove(dx, dy, dt) {
-  var w = window.innerWidth - 1;
-  var h = window.innerHeight - 1;
+  var v = view();
+  var x0 = v.l;
+  var y0 = v.t;
+  var x1 = v.l + v.w - 1;
+  var y1 = v.t + v.h - 1;
   var nx = x + dx;
   var ny = y + dy;
-  var overX = nx < 0 ? nx : nx > w ? nx - w : 0;
-  var overY = ny < 0 ? ny : ny > h ? ny - h : 0;
+  var overX = nx < x0 ? nx - x0 : nx > x1 ? nx - x1 : 0;
+  var overY = ny < y0 ? ny - y0 : ny > y1 ? ny - y1 : 0;
   moveTo(nx, ny);
 
   if (overY) {
@@ -319,6 +373,7 @@ function edgeOrMove(dx, dy, dt) {
 
 export function click() {
   if (hidden) return;
+  if (!placed) place();
   wake();
   els.cursor.className = 'cursor';
   // Restart the click ring animation.
@@ -329,12 +384,16 @@ export function click() {
 
 export function init(topPushHandler) {
   onTopPush = topPushHandler;
-  x = Math.round(window.innerWidth / 2);
-  y = Math.round(window.innerHeight / 2);
-  render();
+  // Brewser can start before the page has a size; then the first button
+  // press (or resize) places the cursor.
+  place();
   wake();
-  window.addEventListener('resize', function () {
-    moveTo(x, y);
-  });
+  var onResize = function () {
+    size = 0;
+    if (placed) moveTo(x, y);
+    else place();
+  };
+  window.addEventListener('resize', onResize);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
   window.addEventListener('blur', releaseAll);
 }
