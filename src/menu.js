@@ -8,6 +8,7 @@ import { state as blocker } from './blocker';
 import { siteBlockingOn, setSiteBlocking } from './settings';
 import * as cursor from './cursor';
 import * as video from './video';
+import { summary } from './diag';
 
 var open = false;
 var editing = false;
@@ -17,6 +18,7 @@ var rows = []; // [[addressItem], [buttons...]]
 var input = null;
 var buttons = {};
 var hint = null;
+var check = null;
 
 export function isHome() {
   return location.href.split('#')[0] === HOME_URL;
@@ -118,6 +120,10 @@ function build() {
   hint = document.createElement('div');
   hint.className = 'hint';
   menu.appendChild(hint);
+
+  check = document.createElement('div');
+  check.className = 'check';
+  menu.appendChild(check);
 }
 
 function visibleButtons() {
@@ -139,6 +145,8 @@ function refresh() {
   hint.textContent =
     (adsOn ? 'Blocked on this page: ' + blocker.blocked + '. ' : 'Ad blocking is off for this site. ') +
     'Arrows move, OK selects, Back closes.';
+  var fs = video.fullscreenElement();
+  check.textContent = summary(fs ? 'page full screen: ' + fs.tagName.toLowerCase() : '');
   rows = [[input], visibleButtons()];
 }
 

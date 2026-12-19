@@ -1,8 +1,10 @@
 import { babel } from '@rollup/plugin-babel';
 import replace from '@rollup/plugin-replace';
 import terser from '@rollup/plugin-terser';
+import fs from 'node:fs';
 
 const test = !!process.env.BREWSER_TEST;
+const version = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 export default {
   input: 'src/main.js',
@@ -22,7 +24,7 @@ export default {
   plugins: [
     replace({
       preventAssignment: true,
-      values: { __TEST__: JSON.stringify(test) }
+      values: { __TEST__: JSON.stringify(test), __VERSION__: JSON.stringify(version) }
     }),
     babel({
       babelHelpers: 'bundled',

@@ -16,10 +16,22 @@ var RAMP_DELAY = 150;
 var RAMP_TIME = 900;
 var IDLE_HIDE_MS = 6000;
 var TOP_PUSH_MENU_MS = 500;
+// Remotes differ in how they report a held button:
+// - most repeat the key-down and send one key-up at the end;
+// - some send quick press/release pairs, so a press this soon after a
+//   release carries on the same hold;
+// - some lose the key-up, so a key that neither repeats nor is released
+//   for this long is taken as let go.
+var CONTINUE_MS = 200;
+var CATCH_UP_AFTER = 300;
+var LOST_KEYUP_MS = 1500;
+var GLIDE_MS = 70;
 
 var x = 0;
 var y = 0;
 var held = {};
+var pendX = 0;
+var pendY = 0;
 var raf = 0;
 var last = 0;
 var idleTimer = 0;
@@ -171,30 +183,52 @@ function speed(hold) {
 
 function releaseAll() {
   held = {};
+  pendX = 0;
+  pendY = 0;
   topPush = 0;
+}
+
+function drop(dir) {
+  delete held[dir];
+  if (dir === 'U') topPush = 0;
 }
 
 export function press(dir) {
   var t = now();
   var h = held[dir];
-  if (h) {
+  if (h && !h.up) {
     // TV auto-repeat while the key is held.
     h.seen = t;
     h.repeats = true;
     return;
   }
-  held[dir] = { start: t, seen: t, repeats: false };
-  if (hidden) return;
-  wake();
   var d = DIRS[dir];
   var step = FIRST_STEP * scale();
+  if (h && t - h.up < CONTINUE_MS) {
+    // Press/release pairs: the same hold goes on, at its current speed,
+    // making up for the time since the release.
+    var hold = t - h.start;
+    var dist = hold < CATCH_UP_AFTER ? step : Math.max(step, speed(hold) * Math.min(t - h.up, CONTINUE_MS));
+    h.up = 0;
+    h.seen = t;
+    if (hidden) return;
+    wake();
+    pendX += d[0] * dist;
+    pendY += d[1] * dist;
+    loop();
+    return;
+  }
+  drop(dir);
+  held[dir] = { start: t, seen: t, repeats: false, up: 0 };
+  if (hidden) return;
+  wake();
   edgeOrMove(d[0] * step, d[1] * step, 16);
   loop();
 }
 
 export function release(dir) {
-  delete held[dir];
-  if (dir === 'U') topPush = 0;
+  var h = held[dir];
+  if (h && !h.up) h.up = Math.max(1, now());
 }
 
 function loop() {
@@ -213,15 +247,36 @@ function frame() {
   var any = false;
   for (var dir in held) {
     var h = held[dir];
-    // Missed key-up: the TV stopped repeating, so the key was let go.
-    if (h.repeats && t - h.seen > 400) {
-      release(dir);
+    if (h.up) {
+      // Released: wait a moment in case it was one of a press/release pair.
+      if (t - h.up >= CONTINUE_MS) drop(dir);
+      else any = true;
+      continue;
+    }
+    // Missed key-up: the TV stopped repeating, or never repeated.
+    if (t - h.seen > (h.repeats ? 400 : LOST_KEYUP_MS)) {
+      drop(dir);
       continue;
     }
     any = true;
     var v = speed(t - h.start) * dt;
     dx += DIRS[dir][0] * v;
     dy += DIRS[dir][1] * v;
+  }
+  if (pendX || pendY) {
+    // Glide over a made-up distance instead of jumping.
+    var f = Math.min(1, dt / GLIDE_MS);
+    var gx = pendX * f;
+    var gy = pendY * f;
+    if (Math.abs(pendX - gx) < 0.5 && Math.abs(pendY - gy) < 0.5) {
+      gx = pendX;
+      gy = pendY;
+    }
+    pendX -= gx;
+    pendY -= gy;
+    dx += gx;
+    dy += gy;
+    any = true;
   }
   if (!any) return;
   if (dx || dy) {

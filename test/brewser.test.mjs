@@ -273,3 +273,79 @@ test('loads once per page even when injected twice', async () => {
     assert.equal(hosts, 1);
   });
 });
+
+// TV web apps run full screen. If the page reports a full-screen element
+// that Brewser didn't create, the remote must still drive the cursor.
+test('page already full screen (as on a TV): arrows move the cursor and OK clicks', async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    await t.cdp.send('Runtime.evaluate', { expression: 'document.documentElement.requestFullscreen()', userGesture: true, awaitPromise: true });
+    await t.page.waitForFunction(() => !!document.fullscreenElement);
+    const a = await cursorAt(t);
+    await press(t, KEYS.RIGHT, 600);
+    const b = await cursorAt(t);
+    assert.ok(b.x - a.x > 100, 'cursor moved: ' + (b.x - a.x));
+    await cursorTo(t, 250, 150);
+    await press(t, KEYS.ENTER);
+    await t.page.waitForFunction(() => window.played === true, null, { timeout: 2000 });
+  });
+});
+
+// Some remotes repeat a held button as separate press/release pairs.
+test('held button sent as repeated press/release pairs still moves the cursor far', async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    const a = await cursorAt(t);
+    for (let i = 0; i < 10; i++) {
+      await keyDown(t, KEYS.RIGHT);
+      await sleep(10);
+      await keyUp(t, KEYS.RIGHT);
+      await sleep(90);
+    }
+    const b = await cursorAt(t);
+    assert.ok(b.x - a.x > 300, 'one second of repeats moved: ' + (b.x - a.x));
+  });
+});
+
+test("a site's own full-screen player still gets the video keys", async () => {
+  await withPage('http://site.test/player.html', async (t) => {
+    const frame = t.page.frame({ url: /player\.test/ });
+    await frame.waitForFunction(() => window.__brewserLoaded);
+    await t.cdp.send('Runtime.evaluate', { expression: "document.getElementById('player').requestFullscreen()", userGesture: true, awaitPromise: true });
+    await t.page.waitForFunction(() => document.fullscreenElement && document.fullscreenElement.id === 'player');
+    const a = await cursorAt(t);
+    await press(t, KEYS.RIGHT);
+    await frame.waitForFunction(() => window.calls.length >= 1);
+    assert.deepEqual(await frame.evaluate(() => window.calls), ['seek:40']);
+    assert.deepEqual(await cursorAt(t), a, 'cursor stayed put');
+  });
+});
+
+// If the TV loses the release of a button, the cursor must not run away.
+test('a lost key release stops the cursor instead of running away', async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    await cursorTo(t, 100, 540);
+    await keyDown(t, KEYS.RIGHT); // no repeats, no release
+    await sleep(1800);
+    const a = await cursorAt(t);
+    await sleep(500);
+    const b = await cursorAt(t);
+    assert.ok(a.x > 200, 'it moved while held: ' + a.x);
+    assert.equal(b.x, a.x, 'then stopped');
+    await keyUp(t, KEYS.RIGHT);
+    // The next press is a fresh, small step.
+    await press(t, KEYS.RIGHT);
+    await sleep(100);
+    const c = await cursorAt(t);
+    assert.ok(c.x - b.x >= 10 && c.x - b.x < 40, 'fresh tap: ' + (c.x - b.x));
+  });
+});
+
+test('the menu shows the version and the last keys, for reporting problems', async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    await press(t, KEYS.RIGHT);
+    for (let i = 0; i < 3; i++) await keyDown(t, KEYS.DOWN); // a held button repeating
+    await keyUp(t, KEYS.DOWN);
+    const line = await t.page.evaluate(() => window.__brewserTest.diag.summary());
+    assert.match(line, /^Brewser \d+\.\d+\.\d+ /);
+    assert.match(line, /39\u2193 39\u2191 40\u2193\u00d73 40\u2191/);
+  });
+});

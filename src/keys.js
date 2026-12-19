@@ -12,6 +12,7 @@ import { toast } from './ui';
 import * as cursor from './cursor';
 import * as menu from './menu';
 import * as video from './video';
+import { noteKey, noteError } from './diag';
 
 var ARROWS = {};
 ARROWS[KEY.LEFT] = 'L';
@@ -183,6 +184,23 @@ function handleUp(k, e) {
   }
 }
 
+var lastProblemToast = 0;
+
+// Runs a key handler; a failure is recorded and shown instead of silently
+// leaving the remote dead.
+function safely(fn, k, e) {
+  try {
+    fn(k, e);
+  } catch (err) {
+    var text = noteError('key ' + k, err);
+    var t = Date.now();
+    if (t - lastProblemToast > 5000) {
+      lastProblemToast = t;
+      toast('Brewser problem: ' + text, 4000);
+    }
+  }
+}
+
 function forwardable(k) {
   return (
     k === KEY.ENTER || !!ARROWS[k] || isBack(k) || !!MEDIA[k] ||
@@ -193,18 +211,20 @@ function forwardable(k) {
 export function init() {
   if (isTop) {
     window.addEventListener('keydown', function (e) {
-      handleDown(e.keyCode, e);
+      noteKey('keydown', e.keyCode);
+      safely(handleDown, e.keyCode, e);
     }, true);
     window.addEventListener('keyup', function (e) {
-      handleUp(e.keyCode, e);
+      noteKey('keyup', e.keyCode);
+      safely(handleUp, e.keyCode, e);
     }, true);
     // Keys passed up from a frame that has focus.
     on('key', function (d, source) {
       var f = frameFor(source);
       if (!f || document.activeElement !== f || !d) return;
       var fake = {};
-      if (d.type === 'keydown') handleDown(d.k, fake);
-      else handleUp(d.k, fake);
+      noteKey(d.type, d.k);
+      safely(d.type === 'keydown' ? handleDown : handleUp, d.k, fake);
     });
     return;
   }
