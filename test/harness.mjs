@@ -57,9 +57,12 @@ export async function launch() {
   });
 }
 
-export async function open(browser, url) {
+export async function open(browser, url, opts = {}) {
   const bundle = fs.readFileSync(bundlePath, 'utf8');
-  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+  const context = await browser.newContext({
+    viewport: opts.viewport || { width: 1920, height: 1080 },
+    deviceScaleFactor: opts.scale || 1
+  });
   const requests = [];
   const errors = [];
   await context.route('**/*', async (route) => {
