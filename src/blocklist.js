@@ -14,6 +14,7 @@ import { VERSION } from './diag';
 
 var LIST_URLS = [
   'https://cdn.jsdelivr.net/gh/node997/brewser@' + VERSION + '/dist/blocklist.txt',
+  'https://raw.githubusercontent.com/node997/brewser/v' + VERSION + '/dist/blocklist.txt',
   'https://cdn.jsdelivr.net/gh/node997/brewser/dist/blocklist.txt'
 ];
 var DATA = '';

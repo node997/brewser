@@ -66,7 +66,7 @@ var ACTIONS = {
     var turnOn = !siteBlockingOn();
     setSiteBlocking(turnOn);
     close();
-    toast(turnOn ? 'Ad blocking on for ' + location.hostname + '. Reloading' : 'Ad blocking off for ' + location.hostname + '. Reloading');
+    toast(turnOn ? 'Ad blocking on for ' + location.hostname + '. Reloading' : 'Ads allowed on ' + location.hostname + ' until TizenBrew restarts (popups stay blocked). Reloading');
     setTimeout(function () {
       location.reload();
     }, 700);

@@ -82,7 +82,7 @@ function pointer(type, el, x, y) {
 // The element under (x, y), after removing any invisible click catchers.
 function targetAt(x, y) {
   var el = document.elementFromPoint(x, y);
-  for (var i = 0; i < 4 && el && blocker.on; i++) {
+  for (var i = 0; i < 4 && el; i++) {
     var catcher = isClickCatcher(el);
     if (!catcher) break;
     removeCatcher(catcher);

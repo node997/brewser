@@ -12,11 +12,12 @@ import * as ui from './ui';
 import * as cursor from './cursor';
 import * as menu from './menu';
 import * as keys from './keys';
-import { siteBlockingOn } from './settings';
+import { siteBlockingOn, clearOld } from './settings';
 import { isAdHost, loadList, listSize } from './blocklist';
 import * as diag from './diag';
 import * as polyfills from './compat/polyfills';
 import * as tvfix from './compat/scripts';
+import * as clock from './clock';
 
 var isTop = messaging.isTop;
 
@@ -101,9 +102,11 @@ function startTop() {
   try {
     // First, before the page's own scripts: what old TV engines lack.
     polyfills.install();
+    clearOld();
     tvfix.init();
     loadList();
     messaging.start();
+    clock.init();
     blocker.init(isTop ? siteBlockingOn() : true);
     pointer.init();
     video.init();
