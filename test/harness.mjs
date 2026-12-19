@@ -14,7 +14,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtures = path.join(root, 'test', 'fixtures');
 const bundlePath = path.join(root, 'dist-test', 'userScript.js');
 
-export const HOME = 'https://node997.github.io/tizentube-browser/';
+export const HOME = 'https://node997.github.io/brewser/';
 export const AD_HOSTS = ['popads.net', 'cdn.exoclick.com'];
 
 export const KEYS = {
@@ -37,9 +37,9 @@ function fileFor(url) {
   else if (u.hostname === 'html.duckduckgo.com') {
     dir = path.join(fixtures, 'ddg');
     rel = '/';
-  } else if (u.hostname === 'node997.github.io' && rel.startsWith('/tizentube-browser/')) {
+  } else if (u.hostname === 'node997.github.io' && rel.startsWith('/brewser/')) {
     dir = path.join(root, 'docs');
-    rel = rel.slice('/tizentube-browser'.length);
+    rel = rel.slice('/brewser'.length);
   } else if (AD_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith('.' + h))) {
     dir = path.join(fixtures, 'ad');
     rel = rel.endsWith('.js') ? '/ad.js' : '/ad.js';
