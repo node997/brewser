@@ -349,3 +349,41 @@ test('the menu shows the version and the last keys, for reporting problems', asy
     assert.match(line, /39\u2193 39\u2191 40\u2193\u00d73 40\u2191/);
   });
 });
+
+test('the cursor is drawn on screen, with its tip where it points', async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    await cursorTo(t, 700, 600);
+    await press(t, KEYS.RIGHT);
+    await sleep(100);
+    const p = await cursorAt(t);
+    const clip = { x: Math.round(p.x) - 6, y: Math.round(p.y) - 6, width: 60, height: 60 };
+    const shown = await t.page.screenshot({ clip });
+    await t.page.evaluate(() => window.__brewserTest.cursor.setHidden(true));
+    const gone = await t.page.screenshot({ clip });
+    assert.ok(!shown.equals(gone), 'cursor pixels are on screen');
+    const line = await t.page.evaluate(() => {
+      window.__brewserTest.cursor.setHidden(false);
+      return window.__brewserTest.cursor.describe();
+    });
+    const m = line.match(/drawn (-?\d+),(-?\d+) (\d+)x(\d+)/);
+    assert.ok(m, line);
+    const [left, top, w] = m.slice(1).map(Number);
+    assert.ok(w >= 40 && w <= 50, 'about 4% of the screen tall: ' + w);
+    assert.ok(Math.abs(left + w * 4 / 24 - p.x) <= 2 && Math.abs(top + w * 2.5 / 24 - p.y) <= 2, 'tip at the point: ' + line);
+  });
+});
+
+// Some TVs show less of the page than the window size says. The cursor must
+// stay in the part you can see.
+test('the cursor stays in the visible part of the page', async () => {
+  await withPage('http://site.test/long.html', async (t) => {
+    await t.cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+    await t.page.waitForFunction(() => window.visualViewport.width < 1000);
+    const vv = await t.page.evaluate(() => ({ l: visualViewport.offsetLeft, t: visualViewport.offsetTop, w: visualViewport.width, h: visualViewport.height }));
+    await press(t, KEYS.RIGHT, 1500);
+    await press(t, KEYS.UP, 1500);
+    const p = await cursorAt(t);
+    assert.ok(p.x <= vv.l + vv.w - 1 && p.x >= vv.l + vv.w - 2, 'right edge of the visible part: ' + JSON.stringify({ p, vv }));
+    assert.ok(p.y >= vv.t && p.y <= vv.t + vv.h - 1, 'inside vertically: ' + JSON.stringify({ p, vv }));
+  });
+});

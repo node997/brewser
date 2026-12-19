@@ -146,7 +146,7 @@ function refresh() {
     (adsOn ? 'Blocked on this page: ' + blocker.blocked + '. ' : 'Ad blocking is off for this site. ') +
     'Arrows move, OK selects, Back closes.';
   var fs = video.fullscreenElement();
-  check.textContent = summary(fs ? 'page full screen: ' + fs.tagName.toLowerCase() : '');
+  check.textContent = summary(cursor.describe() + (fs ? ' \u00b7 page full screen: ' + fs.tagName.toLowerCase() : ''));
   rows = [[input], visibleButtons()];
 }
 

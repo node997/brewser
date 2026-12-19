@@ -7,13 +7,14 @@ var CSS =
   '*{box-sizing:border-box}' +
   '.layer{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;' +
   'font-family:"Samsung One","SamsungOne",Tizen,Roboto,Arial,sans-serif;color:#fff;line-height:1.25}' +
-  '.cursor{position:absolute;left:0;top:0;width:3.4vh;height:3.4vh;will-change:transform;' +
-  'transition:opacity .3s;-webkit-filter:drop-shadow(0 0 .25vh rgba(0,0,0,.8));filter:drop-shadow(0 0 .25vh rgba(0,0,0,.8))}' +
+  // The cursor is drawn with the plainest CSS there is (no 3D, no filters,
+  // no compositing hints): some TV graphics chips drop such layers.
+  '.cursor{position:absolute;left:0;top:0;width:4vh;height:4vh;transition:opacity .3s}' +
   '.cursor.idle{opacity:0}' +
   '.cursor.hidden{display:none}' +
-  '.cursor svg{display:block;width:100%;height:100%}' +
-  '.cursor .ring{position:absolute;left:-.73vh;top:-.95vh;width:2.6vh;height:2.6vh;border-radius:50%;' +
-  'border:.35vh solid #4da3ff;opacity:0;transform:scale(.4)}' +
+  '.cursor svg{display:block;width:100%;height:100%;overflow:visible}' +
+  '.cursor .ring{position:absolute;left:-.83vh;top:-1.08vh;width:3vh;height:3vh;border-radius:50%;' +
+  'border:.4vh solid #4da3ff;opacity:0;transform:scale(.4)}' +
   '.cursor.press .ring{animation:ring .35s ease-out}' +
   '@keyframes ring{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(1.4)}}' +
   '.toast{position:absolute;left:50%;bottom:7vh;transform:translateX(-50%);max-width:70vw;' +
@@ -36,12 +37,15 @@ var CSS =
   '.f{background:#f2f4f8!important;color:#10131a!important;border-color:#4da3ff!important}' +
   '.addr.f{background:#fff!important}' +
   '.hint{margin-top:1.4vh;font-size:1.9vh;color:#a9b0bf}' +
-  '.check{margin-top:.8vh;font-size:1.6vh;color:#6f7787;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}';
+  '.check{margin-top:.8vh;font-size:1.6vh;color:#6f7787;word-wrap:break-word}';
 
+// White arrow, dark outline, and its own soft shadow drawn as a second path.
+var ARROW = 'M4 2.5v17.2l4.6-4.4 3.3 7.2 3.2-1.5-3.3-7h6.4z';
 var CURSOR_SVG =
   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
-  '<path d="M4 2.5v17.2l4.6-4.4 3.3 7.2 3.2-1.5-3.3-7h6.4z" fill="#fff" stroke="#111" ' +
-  'stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  '<path d="' + ARROW + '" transform="translate(1 1.3)" fill="#000" fill-opacity=".45" stroke="#000" ' +
+  'stroke-opacity=".45" stroke-width="2.4" stroke-linejoin="round"/>' +
+  '<path d="' + ARROW + '" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
 export var els = {};
 var host = null;
