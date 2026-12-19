@@ -17,8 +17,12 @@ it is made for YouTube and does a better job there.
 
 1. Install [TizenBrew](https://github.com/reisxd/TizenBrew/blob/main/docs/README.md) on your TV.
 2. Open TizenBrew and go to **Module Manager → Add GitHub module**.
-3. Type `node997/tizentube-browser` and confirm.
+3. Type `node997/brewser` and confirm.
 4. Back on TizenBrew's start screen, open **Brewser**.
+
+Brewser starts on its home page,
+[node997.github.io/brewser](https://node997.github.io/brewser/), which is
+served by GitHub Pages from the `docs/` folder on `main`.
 
 ## Remote control
 
@@ -66,7 +70,7 @@ protection (Netflix, Disney+ and similar) don't play in a TizenBrew module.
 TizenBrew loads Brewser from GitHub through the jsDelivr CDN. New versions can
 take up to a day to reach your TV because of the CDN's cache. Restart TizenBrew
 to pick them up. To get a specific version right away, remove the module and
-add it again as `node997/tizentube-browser@1.0.0` (with the version you want).
+add it again as `node997/brewser@1.0.0` (with the version you want).
 
 ## For developers
 

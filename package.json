@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Light, fast, ad-blocking web browser for Samsung Tizen TVs, run through TizenBrew.",
   "packageType": "mods",
-  "websiteURL": "https://node997.github.io/tizentube-browser/",
+  "websiteURL": "https://node997.github.io/brewser/",
   "main": "dist/userScript.js",
   "keys": [
     "MediaPlayPause",
@@ -17,7 +17,7 @@
     "ChannelDown"
   ],
   "repository": {
-    "url": "https://github.com/node997/tizentube-browser"
+    "url": "https://github.com/node997/brewser"
   },
   "license": "MIT",
   "private": true,

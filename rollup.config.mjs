@@ -17,7 +17,7 @@ export default {
     file: test ? 'dist-test/userScript.js' : 'dist/userScript.js',
     format: 'iife',
     strict: true,
-    banner: '/*! Brewser for TizenBrew | MIT | https://github.com/node997/tizentube-browser */'
+    banner: '/*! Brewser for TizenBrew | MIT | https://github.com/node997/brewser */'
   },
   plugins: [
     replace({

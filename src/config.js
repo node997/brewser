@@ -1,6 +1,6 @@
 // Shared constants. Keep this file free of side effects.
 
-export var HOME_URL = 'https://node997.github.io/tizentube-browser/';
+export var HOME_URL = 'https://node997.github.io/brewser/';
 export var SEARCH_URL = 'https://html.duckduckgo.com/html/?q=';
 
 // Samsung Tizen remote key codes (KeyboardEvent.keyCode). Old TVs have no
