@@ -66,6 +66,10 @@ function whenReady(fn) {
 
 function startTop() {
   var lastPopupToast = 0;
+  pointer.onClickMissed(function (host) {
+    diag.noteEvent("click didn't reach " + host);
+    ui.toast("Brewser can't reach inside this player. Hold OK and choose Open player", 5000);
+  });
   blocker.onBlocked(function (kind) {
     if (kind !== 'popup' && kind !== 'overlay') return;
     var t = Date.now();

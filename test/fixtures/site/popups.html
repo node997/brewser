@@ -15,7 +15,8 @@
     var w = window.open('http://popads.net/landing', '_blank');
     window.openResult = w ? (w.closed ? 'closed' : 'window') : 'null';
   });
-  document.getElementById('play').addEventListener('click', function () { window.played = true; });
+  window.playClicks = 0;
+  document.getElementById('play').addEventListener('click', function () { window.played = true; window.playClicks++; });
   if (location.search.indexOf('auto') !== -1) {
     setTimeout(function () { document.getElementById('auto').click(); }, 300);
   }

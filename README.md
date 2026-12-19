@@ -46,6 +46,7 @@ opens the menu.
 - **Add to Home**: puts the current site on your home page. Use **Edit** on the home page to remove sites.
 - **Ads: blocked / allowed**: turns ad blocking off or on for the current site only, then reloads it.
 - **Fill screen**: makes the page's video fill the screen. In full screen, OK plays/pauses, ◀ ▶ jump 10 seconds, and Back exits.
+- **Open player** (on pages with an embedded player): opens the player on its own, without the site around it. Use it if a player doesn't react to the remote.
 
 Text fields open the TV's on-screen keyboard. A USB or Bluetooth keyboard or
 mouse also works.
@@ -69,6 +70,11 @@ restart TizenBrew and open the page again.
 - Opens links meant for a new tab in the same screen, but only when you clicked them.
 - Finds invisible full-screen layers that catch your first click, removes them,
   and clicks what was underneath.
+- When a fake play button or a "first click opens an ad" layer catches your
+  press, clicks again underneath, so one press reaches the real player.
+- Lets players embedded from video sites start with sound. Browsers normally
+  only allow that after you interacted with the player itself, and your
+  remote's presses land on the page around it.
 
 If a site misbehaves, turn ad blocking off for that site from the menu.
 
@@ -81,7 +87,7 @@ protection (Netflix, Disney+ and similar) don't play in a TizenBrew module.
 TizenBrew loads Brewser from GitHub through the jsDelivr CDN. New versions can
 take up to a day to reach your TV because of the CDN's cache. Restart TizenBrew
 to pick them up. To get a specific version right away, remove the module and
-add it again as `node997/brewser@1.0.2` (with the version you want).
+add it again as `node997/brewser@1.0.3` (with the version you want).
 
 ## For developers
 

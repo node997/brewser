@@ -3,9 +3,13 @@
 // down to Brewser's copy inside that frame with frame-relative coordinates.
 
 import { state as blocker, isClickCatcher, removeCatcher } from './blocker';
-import { send, on, fromParent, isTop } from './messaging';
+import { send, sendUp, on, fromParent, isTop } from './messaging';
 
 var hoverEl = null;
+var pending = null; // a click passed to a frame, waiting for its answer
+var onMissed = null;
+var ANSWER_MS = 900;
+var RETRIES = 3;
 
 function isFrame(el) {
   return el && (el.nodeName === 'IFRAME' || el.nodeName === 'FRAME');
@@ -87,7 +91,54 @@ function targetAt(x, y) {
   return el;
 }
 
-export function clickAt(x, y) {
+// Did an element leave the screen (removed, hidden, or made click-through)?
+function gone(el) {
+  var de = document.documentElement;
+  if (!de || !de.contains(el)) return true;
+  if (!el.getClientRects().length) return true;
+  var cs = window.getComputedStyle(el);
+  if (cs.visibility === 'hidden' || cs.pointerEvents === 'none') return true;
+  for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+    if (parseFloat(window.getComputedStyle(n).opacity) === 0) return true;
+  }
+  return false;
+}
+
+function hostOfFrame(frame) {
+  var m = /^https?:\/\/([^/:?#]+)/i.exec(frame.src || '');
+  return m ? m[1] : 'a frame';
+}
+
+// Passes a click into a frame. Brewser's copy in there answers; if nothing
+// answers, Brewser can't reach inside that frame and says so.
+function clickFrame(frame, x, y) {
+  var o = frameOffset(frame);
+  if (pending) clearTimeout(pending.timer);
+  pending = {
+    win: frame.contentWindow,
+    timer: setTimeout(function () {
+      pending = null;
+      missed(hostOfFrame(frame));
+    }, ANSWER_MS)
+  };
+  send(frame.contentWindow, 'click', { x: x - o.x, y: y - o.y });
+}
+
+function missed(host) {
+  if (isTop) {
+    if (onMissed) onMissed(host);
+  } else {
+    sendUp('missed', host);
+  }
+}
+
+// Called (top frame) when a click could not be delivered inside a frame.
+export function onClickMissed(fn) {
+  onMissed = fn;
+}
+
+export function clickAt(x, y, round) {
+  round = round || 0;
   var el = targetAt(x, y);
   if (!el) return;
   var active = document.activeElement;
@@ -99,10 +150,10 @@ export function clickAt(x, y) {
     }
   }
   if (isFrame(el)) {
-    var o = frameOffset(el);
-    send(el.contentWindow, 'click', { x: x - o.x, y: y - o.y });
+    clickFrame(el, x, y);
     return;
   }
+  var adHits = blocker.adHits;
   blocker.userClick = true;
   try {
     pointer('pointerdown', el, x, y);
@@ -117,6 +168,15 @@ export function clickAt(x, y) {
   // Text fields open the TV keyboard when focused. The page may have moved
   // focus elsewhere during the click, so focus again if still sensible.
   if (isEditable(el) && document.activeElement !== el) el.focus();
+
+  // An ad caught the click (it tried to open a popup, or was an ad link) and
+  // then got out of the way, as "first click opens an ad" layers and fake
+  // play buttons do: click again, so the press reaches what is underneath.
+  if (blocker.adHits !== adHits && round < RETRIES) {
+    setTimeout(function () {
+      if (gone(el)) clickAt(x, y, round + 1);
+    }, 60);
+  }
 }
 
 export function hoverAt(x, y) {
@@ -136,9 +196,20 @@ export function hoverAt(x, y) {
 }
 
 export function init() {
+  on('clicked', function (d, source) {
+    if (pending && pending.win === source) {
+      clearTimeout(pending.timer);
+      pending = null;
+    }
+  });
+  on('missed', function (host) {
+    missed(host);
+  });
   if (isTop) return;
   on('click', function (d, source) {
-    if (fromParent(source) && d) clickAt(d.x, d.y);
+    if (!fromParent(source) || !d) return;
+    send(source, 'clicked');
+    clickAt(d.x, d.y);
   });
   on('move', function (d, source) {
     if (fromParent(source) && d) hoverAt(d.x, d.y);

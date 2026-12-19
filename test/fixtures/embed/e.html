@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #player { position: relative; width: 100%; height: 100%; }
+  video { width: 100%; height: 100%; display: block; }
+  /* The player's own control layer (like JW Player's): transparent, holds the play icon. */
+  #controls { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #bigplay { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px;
+             border-radius: 50%; background: rgba(0,0,0,.6); }
+  #bigplay svg { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div id="player">
+  <video id="v" src="/clip.webm" preload="auto"></video>
+  <div id="controls">
+    <div id="bigplay"><svg viewBox="0 0 24 24"><path d="M9 7v10l8-5z" fill="#fff"/></svg></div>
+  </div>
+</div>
+<script>
+  // Player script: a tap (pointer down + up on the control layer) toggles play,
+  // the way JW Player and others detect taps. play() keeps sound on.
+  var v = document.getElementById('v');
+  var controls = document.getElementById('controls');
+  window.playResults = [];
+  var down = null;
+  // Like real players: pointer events where the browser has them (Chrome 55+),
+  // else mouse events.
+  var hasPointer = typeof window.PointerEvent === 'function';
+  controls.addEventListener(hasPointer ? 'pointerdown' : 'mousedown', function (e) {
+    if ((!hasPointer || e.isPrimary) && e.button === 0) down = { x: e.clientX, y: e.clientY };
+  });
+  controls.addEventListener(hasPointer ? 'pointerup' : 'mouseup', function (e) {
+    if (!down) return;
+    var far = Math.abs(e.clientX - down.x) > 10 || Math.abs(e.clientY - down.y) > 10;
+    down = null;
+    if (far) return;
+    if (v.paused) {
+      v.play().then(function () {
+        window.playResults.push('playing');
+      }, function (err) {
+        window.playResults.push(err.name);
+      });
+    } else {
+      v.pause();
+      window.playResults.push('paused');
+    }
+  });
+  // Tells the page what happened (for tests; reading the frame directly
+  // would count as a user action in it).
+  window.name += 'x'; // counts loads of this frame
+  function report() {
+    try {
+      parent.postMessage({ playerState: {
+        ad: window.adClicks, results: window.playResults.join(','),
+        playing: !v.paused && v.currentTime > 0,
+        autoplayAllowed: document.featurePolicy ? document.featurePolicy.allowsFeature('autoplay') : null,
+        loads: (window.name.match(/x/g) || []).length
+      } }, '*');
+    } catch (e) {}
+  }
+  setInterval(report, 200);
+</script>
+<script>
+  // The video host's ad script: an invisible layer over the player. The first
+  // click on it opens an ad (and is swallowed); then the layer goes away.
+  window.adClicks = 0;
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:2147483647';
+  function adClick(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type !== 'click') return;
+    window.adClicks++;
+    window.open('http://popads.net/player-ad', '_blank');
+    ov.parentNode && ov.parentNode.removeChild(ov);
+  }
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'].forEach(function (t) {
+    ov.addEventListener(t, adClick);
+  });
+  document.getElementById('player').appendChild(ov);
+</script>
+</body>
+</html>
