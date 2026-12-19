@@ -10,12 +10,14 @@
 // - Invisible full-screen layers that catch clicks are detected and hidden.
 
 import { isAdHost, isAdUrl, hostOf, sameSite } from './blocklist';
-import { isTop, send, sendUp, on, fromParent } from './messaging';
+import { isTop, send, sendUp, on, fromParent, frameFor } from './messaging';
+import { prepare as prepareFrames, prepareAll as prepareAllFrames } from './frames';
 
 export var state = {
   on: true,
   blocked: 0,
-  userClick: false // true while Brewser itself is delivering a remote click
+  userClick: false, // true while Brewser itself is delivering a remote click
+  adHits: 0 // popups and ad links stopped during Brewser's clicks
 };
 
 var onBlockedHook = null;
@@ -39,6 +41,7 @@ export function onBlocked(fn) {
 
 function noteBlocked(kind) {
   state.blocked++;
+  if (state.userClick && (kind === 'popup' || kind === 'link')) state.adHits++;
   if (isTop) {
     if (onBlockedHook) onBlockedHook(kind);
   } else {
@@ -110,12 +113,11 @@ function wrapInsert(proto, name, argIndex) {
   var orig = proto && proto[name];
   if (typeof orig !== 'function') return;
   proto[name] = function () {
-    if (state.on) {
-      if (argIndex < 0) {
-        for (var i = 0; i < arguments.length; i++) checkNode(arguments[i]);
-      } else {
-        checkNode(arguments[argIndex]);
-      }
+    var from = argIndex < 0 ? 0 : argIndex;
+    var to = argIndex < 0 ? arguments.length : argIndex + 1;
+    for (var i = from; i < to; i++) {
+      if (state.on) checkNode(arguments[i]);
+      prepareFrames(arguments[i]);
     }
     return orig.apply(this, arguments);
   };
@@ -180,12 +182,15 @@ function hookDom() {
   // Elements written by the HTML parser or innerHTML. For parser-inserted
   // scripts the observer runs before the parser executes them.
   var mo = new MutationObserver(function (records) {
-    if (!state.on) return;
     for (var r = 0; r < records.length; r++) {
       var added = records[r].addedNodes;
       for (var i = 0; i < added.length; i++) {
         var n = added[i];
         if (n.nodeType !== 1) continue;
+        if (!state.on) {
+          prepareFrames(n);
+          continue;
+        }
         if (SRC_ATTR[n.nodeName]) {
           if (isAdElement(n)) {
             neutralise(n);
@@ -194,6 +199,7 @@ function hookDom() {
         } else if (n.firstElementChild) {
           scrub(n);
         }
+        prepareFrames(n);
       }
     }
   });
@@ -468,6 +474,8 @@ export function init(enabled) {
 
   if (document.documentElement) applyStyle();
   else document.addEventListener('DOMContentLoaded', applyStyle);
+  // Frames the page already has when Brewser starts.
+  prepareAllFrames();
   // Pages sometimes rebuild <head>; put the style back if it goes missing.
   setInterval(applyStyle, 3000);
 
@@ -475,6 +483,8 @@ export function init(enabled) {
     noteBlocked(kind);
   });
   on('hello', function (d, source) {
+    var f = frameFor(source);
+    if (f) f.__brewserHello = true;
     send(source, 'cfg', { on: state.on });
   });
   on('cfg', function (d, source) {

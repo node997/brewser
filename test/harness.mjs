@@ -25,7 +25,10 @@ export const KEYS = {
 
 const KEY_NAMES = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 13: 'Enter' };
 
-const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png' };
+const TYPES = {
+  '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png',
+  '.webm': 'video/webm'
+};
 
 function fileFor(url) {
   const u = new URL(url);
@@ -34,6 +37,8 @@ function fileFor(url) {
   if (u.hostname === 'site.test') dir = path.join(fixtures, 'site');
   else if (u.hostname === 'other.test') dir = path.join(fixtures, 'other');
   else if (u.hostname === 'player.test') dir = path.join(fixtures, 'player');
+  else if (u.hostname === 'stream.test') dir = path.join(fixtures, 'stream');
+  else if (u.hostname === 'embed.test') dir = path.join(fixtures, 'embed');
   else if (u.hostname === 'html.duckduckgo.com') {
     dir = path.join(fixtures, 'ddg');
     rel = '/';
@@ -50,11 +55,18 @@ function fileFor(url) {
   return file.startsWith(dir) && fs.existsSync(file) ? file : null;
 }
 
-export async function launch() {
-  return chromium.launch({
-    // A TV runs every frame in one process; so must the test.
-    args: ['--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process']
-  });
+// opts.isolated: run frames from other sites in their own processes, as
+// some browsers do. TizenBrew (like this harness) then can't reach them.
+export async function launch(opts = {}) {
+  const args = [
+    // Video with sound only starts after the user interacted with the page,
+    // as in desktop Chrome: the strictest rule a TV could have.
+    '--autoplay-policy=document-user-activation-required'
+  ];
+  if (opts.isolated) args.push('--site-per-process');
+  // A TV runs every frame in one process; so must the test.
+  else args.push('--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process');
+  return chromium.launch({ args });
 }
 
 export async function open(browser, url, opts = {}) {

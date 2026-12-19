@@ -28,6 +28,28 @@ function adRequests(t) {
 }
 
 // Picks a menu button by its position in the row (Back=0 ... Close=7).
+// Reads the page without counting as a user action (Playwright's own
+// evaluate counts as one, which would hide autoplay problems).
+async function quiet(t, expr) {
+  const r = await t.cdp.send('Runtime.evaluate', { expression: expr, returnByValue: true });
+  return r.result.value;
+}
+
+async function waitQuiet(t, expr, ms) {
+  const end = Date.now() + (ms || 3000);
+  for (;;) {
+    if (await quiet(t, expr)) return;
+    if (Date.now() > end) throw new Error('timed out waiting for ' + expr);
+    await sleep(50);
+  }
+}
+
+// Puts Brewser's cursor on the middle of an element.
+async function aimAt(t, id) {
+  await quiet(t, "(function () { var r = document.getElementById('" + id + "').getBoundingClientRect();" +
+    'window.__brewserTest.cursor.moveTo(r.left + r.width / 2, r.top + r.height / 2); })()');
+}
+
 async function menuPick(t, index) {
   await openMenu(t);
   assert.equal(await menuOpen(t), true, 'menu opens on hold OK');
@@ -386,4 +408,57 @@ test('the cursor stays in the visible part of the page', async () => {
     assert.ok(p.x <= vv.l + vv.w - 1 && p.x >= vv.l + vv.w - 2, 'right edge of the visible part: ' + JSON.stringify({ p, vv }));
     assert.ok(p.y >= vv.t && p.y <= vv.t + vv.h - 1, 'inside vertically: ' + JSON.stringify({ p, vv }));
   });
+});
+
+// Free streaming sites: the player is a frame from a video host, with a fake
+// play button over it and a "first click opens an ad" layer inside it. The
+// browser here only allows video with sound after a user action, like
+// desktop Chrome. One press of OK must start the video.
+for (const [variant, how] of [['', 'in the page'], ['?js', 'added by script'], ['?late', 'written in later']]) {
+  test('one press of OK plays a streaming player (' + how + '), past its fake button and ad layer', async () => {
+    await withPage('http://stream.test/watch.html' + variant, async (t) => {
+      await waitQuiet(t, 'window.playerState && window.playerState.autoplayAllowed === true', 5000);
+      await aimAt(t, 'box');
+      await press(t, KEYS.ENTER);
+      await waitQuiet(t, 'window.playerState.playing', 3000);
+      const s = await quiet(t, 'window.playerState');
+      assert.equal(s.results, 'playing');
+      assert.equal(s.ad, 1, 'the ad layer took the first click');
+      assert.equal(await quiet(t, 'window.popunders'), 0, 'no popunder from the site');
+      if (variant === '?js') assert.equal(s.loads, 1, 'a frame added by script is not loaded twice');
+    });
+  });
+}
+
+test('a real button is clicked once, even when a popunder fires on the same click', async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    await aimAt(t, 'play');
+    await press(t, KEYS.ENTER);
+    await sleep(400);
+    assert.equal(await quiet(t, 'window.playClicks'), 1);
+    assert.equal(await quiet(t, 'window.openResult'), 'window', 'the popunder was blocked');
+  });
+});
+
+// Some browsers run frames from other sites in their own processes, where
+// TizenBrew can't load Brewser. Then Brewser says so, and Open player opens
+// the player as the page itself, where one press plays it.
+test("a player Brewser can't reach: a hint, then Open player plays it", async () => {
+  const iso = await launch({ isolated: true });
+  try {
+    const t = await open(iso, 'http://stream.test/watch.html');
+    await sleep(500);
+    await aimAt(t, 'box');
+    await press(t, KEYS.ENTER);
+    await waitQuiet(t, "window.__brewserTest.diag.summary().indexOf(\"click didn't reach embed.test\") !== -1", 3000);
+    await menuPick(t, 7); // Open player
+    await t.page.waitForURL('http://embed.test/e.html');
+    await ready(t);
+    await aimAt(t, 'controls');
+    await press(t, KEYS.ENTER);
+    await waitQuiet(t, "(function () { var v = document.getElementById('v'); return !v.paused && v.currentTime > 0; })()", 3000);
+    await t.context.close();
+  } finally {
+    await iso.close();
+  }
 });

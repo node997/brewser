@@ -3,6 +3,8 @@
 // frame knows which embedded player to send commands to.
 
 import { send, sendUp, on, frameFor, fromParent, isTop } from './messaging';
+import { noteEvent } from './diag';
+import { toast } from './ui';
 
 var FILL_CLASS = '__brewser_fill';
 var FILL_CSS =
@@ -220,7 +222,38 @@ function report() {
   sendUp('hasvideo');
 }
 
+// Records videos the browser refused to start, wherever they are, for the
+// menu's check line (top frame), with a tip when it is the autoplay rule.
+function noteRefused(name) {
+  if (!isTop) {
+    sendUp('note', name);
+    return;
+  }
+  noteEvent('video refused to start (' + name + ')');
+  if (name === 'NotAllowedError') toast('The TV did not let this video start. Hold OK and choose Open player', 5000);
+}
+
+function watchPlay() {
+  var MP = window.HTMLMediaElement && HTMLMediaElement.prototype;
+  var orig = MP && MP.play;
+  if (typeof orig !== 'function') return;
+  MP.play = function () {
+    var p = orig.apply(this, arguments);
+    if (p && typeof p.then === 'function') {
+      p.then(null, function (err) {
+        var name = err && err.name;
+        if (name && name !== 'AbortError') noteRefused(name);
+      });
+    }
+    return p;
+  };
+}
+
 export function init() {
+  watchPlay();
+  on('note', function (name) {
+    if (typeof name === 'string') noteRefused(name);
+  });
   if (!isTop) {
     document.addEventListener('loadedmetadata', report, true);
     document.addEventListener('play', report, true);

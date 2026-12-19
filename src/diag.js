@@ -6,6 +6,7 @@ export var VERSION = __VERSION__;
 
 var keys = [];
 var lastError = '';
+var events = [];
 
 // Repeats of the same key collapse into a count, so holding a button
 // doesn't push everything else out (and shows whether the TV repeats).
@@ -32,11 +33,20 @@ export function noteError(where, e) {
   return lastError;
 }
 
+// Something worth knowing that is not an error (a refused video, a click
+// that could not reach a player).
+export function noteEvent(text) {
+  if (events[events.length - 1] === text) return;
+  events.push(text);
+  if (events.length > 3) events.shift();
+}
+
 export function summary(extra) {
   return (
     'Brewser ' + VERSION +
     ' \u00b7 last keys: ' + keyText() +
     (extra ? ' \u00b7 ' + extra : '') +
+    (events.length ? ' \u00b7 ' + events.join(' \u00b7 ') : '') +
     (lastError ? ' \u00b7 problem: ' + lastError : '')
   );
 }

@@ -32,6 +32,11 @@ export function toUrl(text) {
   return SEARCH_URL + encodeURIComponent(s);
 }
 
+function playerUrl() {
+  var f = video.videoFrame();
+  return f && /^https?:/i.test(f.src) ? f.src : '';
+}
+
 function go(url) {
   close();
   location.href = url;
@@ -70,6 +75,12 @@ var ACTIONS = {
     close();
     toast(video.toggleFill());
   },
+  // Opens the page's player frame as the page itself: it then gets the
+  // remote directly, which helps when the player can't be reached inside.
+  player: function () {
+    var f = playerUrl();
+    if (f) go(f);
+  },
   close: function () {
     close();
   }
@@ -83,6 +94,7 @@ var BUTTONS = [
   ['add', 'Add to Home'],
   ['ads', 'Ads'],
   ['fill', 'Fill screen'],
+  ['player', 'Open player'],
   ['close', 'Close']
 ];
 
@@ -138,6 +150,7 @@ function visibleButtons() {
 function refresh() {
   input.value = isHome() ? '' : location.href;
   buttons.add.className = 'btn' + (isHome() ? ' off' : '');
+  buttons.player.className = 'btn' + (playerUrl() ? '' : ' off');
   var adsOn = siteBlockingOn();
   buttons.ads.textContent = adsOn ? 'Ads: blocked' : 'Ads: allowed';
   buttons.ads.className = 'btn' + (adsOn ? '' : ' warn');
