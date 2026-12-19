@@ -36,9 +36,9 @@ export function noteError(where, e) {
 // Something worth knowing that is not an error (a refused video, a click
 // that could not reach a player).
 export function noteEvent(text) {
-  if (events[events.length - 1] === text) return;
+  for (var i = 0; i < events.length; i++) if (events[i] === text) return;
   events.push(text);
-  if (events.length > 3) events.shift();
+  if (events.length > 6) events.shift();
 }
 
 export function summary(extra) {

@@ -13,11 +13,11 @@ after(async () => {
   await browser.close();
 });
 
-async function withPage(url, fn) {
-  const t = await open(browser, url);
+async function withPage(url, fn, opts = {}) {
+  const t = await open(browser, url, opts);
   try {
     await fn(t);
-    assert.deepEqual(t.errors, [], 'page errors');
+    if (!opts.allowErrors) assert.deepEqual(t.errors, [], 'page errors');
   } finally {
     await t.context.close();
   }
@@ -462,3 +462,62 @@ test("a player Brewser can't reach: a hint, then Open player plays it", async ()
     await iso.close();
   }
 });
+
+// TV fix: old TVs (a 2019 TV runs Chromium 63) can't read newer JavaScript,
+// so many sites and players never start. Here a modern browser pretends to
+// be such a TV; the real old engine is checked separately.
+const OLD_TV = "window.__brewserForceTvFix = 'on'";
+const EXPECTED_ORDER = [
+  'inline-1:loading', 'first', 'lib:1', 'lib-onload', 'inline-2:function', 'current:current.js:42',
+  'inline-3:shared-const', 'body:true:true'
+];
+
+test('TV fix runs the page scripts in order, rewritten, with their events', async () => {
+  await withPage(null, async (t) => {
+    await goto(t, 'http://tvfix.test/order.html');
+    await waitQuiet(t, "window.log && log.indexOf('dyn-onload:true') !== -1 && log.indexOf('onload-prop') !== -1", 5000);
+    await sleep(300);
+    const log = await quiet(t, 'window.log');
+    assert.deepEqual(log.filter((l) => EXPECTED_ORDER.indexOf(l) !== -1), EXPECTED_ORDER, JSON.stringify(log));
+    for (const once of ['dcl', 'load', 'onload-prop', 'dyn', 'dyn-onload:true']) {
+      assert.equal(log.filter((l) => l === once).length, 1, once + ' once in ' + JSON.stringify(log));
+    }
+    const line = await quiet(t, 'window.__brewserTest.diag.summary()');
+    assert.match(line, /TV fix: rewrote lib\.js/);
+  }, { prelude: OLD_TV });
+});
+
+test('on a modern engine the TV fix stays out of the way', async () => {
+  await withPage('http://tvfix.test/order.html', async (t) => {
+    await waitQuiet(t, "window.log && log.indexOf('dyn-onload:true') !== -1", 5000);
+    const held = await quiet(t, "document.querySelectorAll('script[type=\"text/brewser-held\"]').length");
+    assert.equal(held, 0);
+    const log = await quiet(t, 'window.log');
+    assert.deepEqual(log.filter((l) => EXPECTED_ORDER.indexOf(l) !== -1), EXPECTED_ORDER);
+  });
+});
+
+test('the TV fix turns itself on when a page fails, without reloading it', async () => {
+  await withPage(null, async (t) => {
+    await t.page.goto('http://tvfix.test/detect.html');
+    await waitQuiet(t, "window.__brewserTest && localStorage.getItem('brewser.tvfix') === '1'", 8000);
+    assert.match(await quiet(t, 'window.__brewserTest.diag.summary()'), /TV fix: .+ is too new for this TV/);
+    await sleep(500);
+    assert.equal(await quiet(t, 'window.loads'), 1, 'not reloaded');
+    assert.equal(await quiet(t, 'window.libValue'), 1);
+  }, { prelude: "window.__brewserForceTvFix = 'detect'; window.__stageParseError = true", allowErrors: true });
+});
+
+for (const [name, file, playSelector] of [['Plyr', 'plyr', '.plyr__control--overlaid'], ['ArtPlayer', 'artplayer', '.art-video-player']]) {
+  test('TV fix: a page using ' + name + ' starts, and one press plays it', async () => {
+    await withPage(null, async (t) => {
+      await goto(t, 'http://tvfix.test/' + file + '.html');
+      await waitQuiet(t, "window.state === 'ready'", 8000);
+      await quiet(t, "(function () { var r = document.querySelector('" + playSelector + "').getBoundingClientRect();" +
+        'window.__brewserTest.cursor.moveTo(r.left + r.width / 2, r.top + r.height / 2); })()');
+      await press(t, KEYS.ENTER);
+      await waitQuiet(t, "window.state === 'playing'", 5000);
+      assert.match(await quiet(t, 'window.__brewserTest.diag.summary()'), new RegExp('TV fix: rewrote ' + file + '[.]'));
+    }, { prelude: OLD_TV });
+  });
+}

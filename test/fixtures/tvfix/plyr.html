@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<title>Plyr player</title>
+<link rel="stylesheet" href="http://cdn.test/plyr/plyr.css">
+<style>
+  body { margin: 0; background: #000; }
+  #wrap { width: 1280px; margin: 40px auto; position: relative; }
+  #spinner { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #111; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="spinner">loading...</div>
+  <video id="v" playsinline src="http://embed.test/clip.webm"></video>
+</div>
+<script src="http://tvfix.test/first.js"></script>
+<script src="http://cdn.test/plyr/plyr.min.js"></script>
+<script>
+  window.state = 'starting';
+  var player = new Plyr('#v', { loadSprite: false, controls: ['play-large', 'play', 'progress', 'current-time', 'mute'] });
+  player.on('ready', function () {
+    document.getElementById('spinner').style.display = 'none';
+    window.state = 'ready';
+  });
+  player.on('playing', function () { window.state = 'playing'; });
+</script>
+</body>
+</html>

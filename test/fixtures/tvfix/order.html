@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+<title>Script order</title>
+<script>window.log = []; log.push('inline-1:' + document.readyState);</script>
+<script src="/first.js"></script>
+<script src="/lib.js" onload="log.push('lib-onload')"></script>
+<script>
+  log.push('inline-2:' + typeof window.Lib);
+  const SHARED = 'shared-const';
+  document.addEventListener('DOMContentLoaded', function () { log.push('dcl'); });
+  window.addEventListener('load', function () { log.push('load'); });
+  window.onload = function () { log.push('onload-prop'); };
+</script>
+<script src="/current.js" data-x="42"></script>
+<script>log.push('inline-3:' + SHARED); document.write('<p id="written">written</p>');</script>
+</head>
+<body>
+<div id="after"></div>
+<script>
+  log.push('body:' + !!document.getElementById('written') + ':' + !!document.getElementById('after'));
+  var s = document.createElement('script');
+  s.src = '/dyn.js';
+  s.onload = function () { log.push('dyn-onload:' + window.dynRan); };
+  document.head.appendChild(s);
+</script>
+</body>
+</html>

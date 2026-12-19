@@ -13,9 +13,10 @@ import * as cursor from './cursor';
 import * as menu from './menu';
 import * as keys from './keys';
 import { siteBlockingOn } from './settings';
-import { COUNT } from './blocklist-data';
-import { isAdHost } from './blocklist';
+import { isAdHost, loadList, listSize } from './blocklist';
 import * as diag from './diag';
+import * as polyfills from './compat/polyfills';
+import * as tvfix from './compat/scripts';
 
 var isTop = messaging.isTop;
 
@@ -87,7 +88,7 @@ function startTop() {
         cursor: cursor,
         menu: menu,
         blocker: blocker.state,
-        listSize: COUNT,
+        listSize: listSize(),
         isAdHost: isAdHost,
         diag: diag
       };
@@ -98,6 +99,10 @@ function startTop() {
 (function () {
   if (alreadyRunning() || !supported() || anotherCopyRunning()) return;
   try {
+    // First, before the page's own scripts: what old TV engines lack.
+    polyfills.install();
+    tvfix.init();
+    loadList();
     messaging.start();
     blocker.init(isTop ? siteBlockingOn() : true);
     pointer.init();
