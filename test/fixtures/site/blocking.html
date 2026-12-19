@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html><head><title>Blocking test</title></head>
+<body>
+<h1>Blocking</h1>
+<script src="/slow.js"></script>
+<script src="http://popads.net/ad.js"></script>
+<script>
+  window.siteRan = true;
+  window.results = {};
+  var s = document.createElement('script');
+  s.src = 'http://cdn.exoclick.com/ad.js';
+  document.head.appendChild(s);
+  var f = document.createElement('iframe');
+  f.src = 'http://popads.net/frame.html';
+  document.body.appendChild(f);
+  document.body.insertAdjacentHTML('beforeend', '<img id="banner" src="http://popads.net/banner.png">');
+  fetch('http://popads.net/track').then(function () { results.fetch = 'loaded'; }, function () { results.fetch = 'failed'; });
+  var x = new XMLHttpRequest();
+  x.open('GET', 'http://popads.net/xhr');
+  x.onerror = function () { results.xhr = 'failed'; };
+  x.onload = function () { results.xhr = 'loaded'; };
+  x.send();
+  fetch('/ok.json').then(function (r) { return r.json(); }).then(function (j) { results.own = j.ok; });
+</script>
+</body></html>

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html><head><title>Overlay test</title>
+<style>body{margin:0} #real{position:absolute;left:800px;top:450px;width:320px;height:180px}</style>
+</head>
+<body>
+<button id="real">Real play button</button>
+<a id="trap" href="http://other.test/trap" target="_blank"
+   style="position:fixed;left:0;top:0;width:100%;height:100%;z-index:99999;background:transparent"></a>
+<script>
+  window.realClicked = false;
+  document.getElementById('real').addEventListener('click', function () { window.realClicked = true; });
+</script>
+</body></html>
