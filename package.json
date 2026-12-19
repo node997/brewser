@@ -1,0 +1,40 @@
+{
+  "name": "brewser",
+  "appName": "Brewser",
+  "version": "1.0.0",
+  "description": "Light, fast, ad-blocking web browser for Samsung Tizen TVs, run through TizenBrew.",
+  "packageType": "mods",
+  "websiteURL": "https://node997.github.io/tizentube-browser/",
+  "main": "dist/userScript.js",
+  "keys": [
+    "MediaPlayPause",
+    "MediaPlay",
+    "MediaPause",
+    "MediaStop",
+    "MediaFastForward",
+    "MediaRewind",
+    "ChannelUp",
+    "ChannelDown"
+  ],
+  "repository": {
+    "url": "https://github.com/node997/tizentube-browser"
+  },
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "blocklist": "node scripts/build-blocklist.mjs",
+    "build": "rollup -c && es-check es5 dist/userScript.js",
+    "build:test": "rollup -c --environment BREWSER_TEST",
+    "test": "npm run build && npm run build:test && node --test test/*.test.mjs",
+    "bench": "node scripts/bench.mjs"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.21",
+    "@babel/preset-env": "^7.29.20",
+    "@rollup/plugin-babel": "^7.2.1",
+    "@rollup/plugin-replace": "^6.1.0",
+    "@rollup/plugin-terser": "^1.1.0",
+    "es-check": "^9.9.2",
+    "rollup": "^4.71.1"
+  }
+}

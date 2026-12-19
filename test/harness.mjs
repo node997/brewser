@@ -1,0 +1,145 @@
+// Test harness: loads Brewser into Chromium exactly the way TizenBrew does
+// (Runtime.evaluate in every new execution context over the DevTools
+// protocol) and serves fake sites from test/fixtures for every request.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const fixtures = path.join(root, 'test', 'fixtures');
+const bundlePath = path.join(root, 'dist-test', 'userScript.js');
+
+export const HOME = 'https://node997.github.io/tizentube-browser/';
+export const AD_HOSTS = ['popads.net', 'cdn.exoclick.com'];
+
+export const KEYS = {
+  LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009,
+  PLAY_PAUSE: 10252, FAST_FORWARD: 417, REWIND: 412,
+  CHANNEL_UP: 427, CHANNEL_DOWN: 428
+};
+
+const KEY_NAMES = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 13: 'Enter' };
+
+const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png' };
+
+function fileFor(url) {
+  const u = new URL(url);
+  let dir = null;
+  let rel = u.pathname;
+  if (u.hostname === 'site.test') dir = path.join(fixtures, 'site');
+  else if (u.hostname === 'other.test') dir = path.join(fixtures, 'other');
+  else if (u.hostname === 'player.test') dir = path.join(fixtures, 'player');
+  else if (u.hostname === 'html.duckduckgo.com') {
+    dir = path.join(fixtures, 'ddg');
+    rel = '/';
+  } else if (u.hostname === 'node997.github.io' && rel.startsWith('/tizentube-browser/')) {
+    dir = path.join(root, 'docs');
+    rel = rel.slice('/tizentube-browser'.length);
+  } else if (AD_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith('.' + h))) {
+    dir = path.join(fixtures, 'ad');
+    rel = rel.endsWith('.js') ? '/ad.js' : '/ad.js';
+  }
+  if (!dir) return null;
+  if (rel.endsWith('/')) rel += 'index.html';
+  const file = path.join(dir, rel);
+  return file.startsWith(dir) && fs.existsSync(file) ? file : null;
+}
+
+export async function launch() {
+  return chromium.launch({
+    // A TV runs every frame in one process; so must the test.
+    args: ['--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process']
+  });
+}
+
+export async function open(browser, url, opts = {}) {
+  const bundle = fs.readFileSync(bundlePath, 'utf8');
+  const context = await browser.newContext({
+    viewport: opts.viewport || { width: 1920, height: 1080 },
+    deviceScaleFactor: opts.scale || 1
+  });
+  const requests = [];
+  const errors = [];
+  await context.route('**/*', async (route) => {
+    const reqUrl = route.request().url();
+    requests.push(reqUrl);
+    const file = fileFor(reqUrl);
+    if (!file) return route.abort();
+    if (reqUrl.endsWith('/slow.js')) await new Promise((r) => setTimeout(r, 300));
+    return route.fulfill({
+      status: 200,
+      contentType: TYPES[path.extname(file)] || 'text/plain',
+      body: fs.readFileSync(file)
+    });
+  });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Runtime.enable');
+  cdp.on('Runtime.executionContextCreated', ({ context: ctx }) => {
+    if (ctx.auxData && ctx.auxData.isDefault === false) return; // Playwright's own worlds
+    cdp.send('Runtime.evaluate', { expression: bundle, contextId: ctx.id }).catch(() => {});
+  });
+  const t = { context, page, cdp, requests, errors };
+  if (url) await goto(t, url);
+  return t;
+}
+
+export async function goto(t, url) {
+  await t.page.goto(url);
+  await ready(t);
+}
+
+export async function ready(t) {
+  await t.page.waitForFunction(() => window.__brewserTest && window.__brewserTest.menu, null, { timeout: 5000 });
+}
+
+export async function keyDown(t, code) {
+  await t.cdp.send('Input.dispatchKeyEvent', {
+    type: 'rawKeyDown',
+    windowsVirtualKeyCode: code,
+    nativeVirtualKeyCode: code,
+    key: KEY_NAMES[code] || 'Unidentified'
+  });
+}
+
+export async function keyUp(t, code) {
+  await t.cdp.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    windowsVirtualKeyCode: code,
+    nativeVirtualKeyCode: code,
+    key: KEY_NAMES[code] || 'Unidentified'
+  });
+}
+
+export async function press(t, code, holdMs) {
+  await keyDown(t, code);
+  if (holdMs) await sleep(holdMs);
+  await keyUp(t, code);
+}
+
+export function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+// Moves Brewser's cursor straight to a point (test builds only).
+export async function cursorTo(t, x, y) {
+  await t.page.evaluate(([x, y]) => window.__brewserTest.cursor.moveTo(x, y), [x, y]);
+}
+
+export async function cursorAt(t) {
+  return t.page.evaluate(() => window.__brewserTest.cursor.position());
+}
+
+export async function menuOpen(t) {
+  return t.page.evaluate(() => window.__brewserTest.menu.isOpen());
+}
+
+export async function openMenu(t) {
+  await press(t, KEYS.ENTER, 800);
+}

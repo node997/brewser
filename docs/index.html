@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brewser</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #0f1116;
+    color: #f2f4f8;
+    font-family: "Samsung One", SamsungOne, Tizen, Roboto, Arial, sans-serif;
+    font-size: 2.4vh;
+    overflow-x: hidden;
+  }
+  .wrap { width: 86vw; margin: 0 auto; padding: 7vh 0 6vh; }
+  h1 { margin: 0; font-size: 6vh; letter-spacing: .05em; color: #8fc1ff; }
+  .sub { margin: .6vh 0 4.5vh; color: #a9b0bf; font-size: 2.3vh; }
+  form { display: -webkit-box; display: -webkit-flex; display: flex; margin-bottom: 5vh; }
+  #q {
+    -webkit-box-flex: 1; -webkit-flex: 1; flex: 1;
+    height: 8vh; padding: 0 2vw; font-size: 3vh; font-family: inherit;
+    border: .4vh solid #2f3542; border-right: 0; border-radius: 1.4vh 0 0 1.4vh;
+    background: #1c2029; color: #fff; outline: none;
+  }
+  #q:focus { border-color: #4da3ff; }
+  .go {
+    width: 14vw; height: 8vh; font-size: 3vh; font-family: inherit; color: #10131a;
+    border: 0; border-radius: 0 1.4vh 1.4vh 0; background: #8fc1ff; cursor: pointer;
+  }
+  .bar { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin-bottom: 2.4vh; }
+  .bar h2 { margin: 0; font-size: 3vh; font-weight: normal; color: #cfd5e1; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; }
+  .edit {
+    padding: 1.2vh 2vw; font-size: 2.3vh; font-family: inherit; color: #f2f4f8;
+    border: .3vh solid #2f3542; border-radius: 1vh; background: #1c2029; cursor: pointer;
+  }
+  .grid { margin: 0 -1vw; }
+  .grid:after { content: ""; display: table; clear: both; }
+  .tile {
+    float: left; width: 19.5vw; height: 17vh; margin: 0 1vw 2vw; padding: 2.4vh 1.4vw;
+    border-radius: 1.6vh; background: #1c2029; border: .4vh solid transparent;
+    color: inherit; text-decoration: none; overflow: hidden; position: relative;
+    -webkit-transition: -webkit-transform .12s, border-color .12s;
+    transition: transform .12s, border-color .12s;
+  }
+  .tile.hover { border-color: #4da3ff; -webkit-transform: scale(1.04); transform: scale(1.04); }
+  .icon {
+    width: 6vh; height: 6vh; border-radius: 1.2vh; margin-bottom: 1.6vh; background: #2f3542;
+    font-size: 3.4vh; line-height: 6vh; text-align: center; font-weight: bold; color: #fff; overflow: hidden;
+  }
+  .icon img { width: 100%; height: 100%; display: block; }
+  .name { font-size: 2.5vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .host { font-size: 1.9vh; color: #8b93a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .4vh; }
+  .editing .tile { border-color: #ff7a66; }
+  .editing .tile:after {
+    content: "Remove"; position: absolute; right: 1.2vh; top: 1.2vh; padding: .4vh 1vh;
+    border-radius: .8vh; background: #ff7a66; color: #10131a; font-size: 1.9vh;
+  }
+  .empty { padding: 5vh 3vw; border-radius: 1.6vh; border: .3vh dashed #2f3542; color: #a9b0bf; line-height: 1.5; }
+  .keys { margin-top: 5vh; color: #8b93a3; font-size: 2vh; line-height: 1.8; }
+  .keys b { color: #cfd5e1; font-weight: normal; padding: .2vh .8vh; border-radius: .6vh; background: #1c2029; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Brewser</h1>
+  <div class="sub">Ad-free browsing for your TV</div>
+
+  <form id="search" action="https://html.duckduckgo.com/html/" method="get">
+    <input id="q" name="q" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+           placeholder="Search DuckDuckGo or type an address">
+    <button class="go" type="submit">Search</button>
+  </form>
+
+  <div class="bar">
+    <h2>Your sites</h2>
+    <button class="edit" id="edit" type="button">Edit</button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div class="keys">
+    <b>Arrows</b> move the cursor &nbsp; <b>OK</b> click &nbsp; <b>Hold OK</b> menu &nbsp;
+    <b>Back</b> go back &nbsp; <b>CH &#9650;&#9660;</b> scroll &nbsp; <b>&#9654;&#10074;&#10074;</b> play / pause
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'brewser.tiles';
+  var MAX = 40;
+  var grid = document.getElementById('grid');
+  var editBtn = document.getElementById('edit');
+  var form = document.getElementById('search');
+  var q = document.getElementById('q');
+  var editing = false;
+
+  function load() {
+    try {
+      var list = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return list && list.length !== undefined ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function save(list) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  function hostOf(url) {
+    var m = /^[a-z][a-z0-9+.-]*:\/\/([^\/?#:]+)/i.exec(url);
+    return m ? m[1].toLowerCase().replace(/^www\./, '') : url;
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  function render() {
+    var list = load();
+    grid.innerHTML = '';
+    editBtn.style.display = list.length ? '' : 'none';
+    if (!list.length) {
+      editing = false;
+      var empty = el('div', 'empty');
+      empty.innerHTML = 'Your favourite sites will show up here.<br>' +
+        'Open any site, <b>hold OK</b> on the remote, then choose <b>Add to Home</b>.';
+      grid.appendChild(empty);
+    }
+    grid.className = 'grid' + (editing ? ' editing' : '');
+    editBtn.textContent = editing ? 'Done' : 'Edit';
+    for (var i = 0; i < list.length; i++) grid.appendChild(tile(list[i], i));
+  }
+
+  function tile(item, index) {
+    var host = hostOf(item.url);
+    var a = el('a', 'tile');
+    a.href = item.url;
+    var icon = el('div', 'icon', (host.charAt(0) || '?').toUpperCase());
+    icon.style.background = color(host);
+    var img = new Image();
+    img.onload = function () {
+      if (img.naturalWidth > 1) {
+        icon.textContent = '';
+        icon.style.background = '#fff';
+        icon.appendChild(img);
+      }
+    };
+    img.src = 'https://icons.duckduckgo.com/ip3/' + host + '.ico';
+    a.appendChild(icon);
+    a.appendChild(el('div', 'name', item.title || host));
+    a.appendChild(el('div', 'host', host));
+    a.addEventListener('click', function (e) {
+      if (!editing) return;
+      e.preventDefault();
+      var list = load();
+      list.splice(index, 1);
+      save(list);
+      render();
+    });
+    a.addEventListener('mouseover', function () { a.className = 'tile hover'; });
+    a.addEventListener('mouseout', function () { a.className = 'tile'; });
+    return a;
+  }
+
+  function color(s) {
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+    return 'hsl(' + h + ',45%,38%)';
+  }
+
+  function param(hash, name) {
+    var m = new RegExp('[#&]' + name + '=([^&]*)').exec(hash);
+    if (!m) return '';
+    try {
+      return decodeURIComponent(m[1]);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // "Add to Home" from the Brewser menu lands here as #add=<url>&title=<title>.
+  function takeAdd() {
+    var url = param(location.hash, 'add');
+    if (!/^https?:\/\//i.test(url)) return;
+    var title = param(location.hash, 'title') || hostOf(url);
+    if (title.length > 60) title = title.slice(0, 57) + '...';
+    var list = load();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].url === url) {
+        list.splice(i, 1);
+        break;
+      }
+    }
+    list.unshift({ url: url, title: title });
+    if (list.length > MAX) list.length = MAX;
+    save(list);
+    if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+    else location.hash = '';
+  }
+
+  // Typing an address in the search box goes straight to the site.
+  form.addEventListener('submit', function (e) {
+    var s = q.value.replace(/^\s+|\s+$/g, '');
+    if (!s) {
+      e.preventDefault();
+      return;
+    }
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+      e.preventDefault();
+      location.href = s;
+    } else if (!/\s/.test(s) && /^(localhost|[a-z0-9-]+(\.[a-z0-9-]+)+)(:\d+)?([\/?#].*)?$/i.test(s)) {
+      e.preventDefault();
+      location.href = 'https://' + s;
+    }
+  });
+
+  editBtn.addEventListener('click', function () {
+    editing = !editing;
+    render();
+  });
+  editBtn.addEventListener('mouseover', function () { editBtn.style.borderColor = '#4da3ff'; });
+  editBtn.addEventListener('mouseout', function () { editBtn.style.borderColor = ''; });
+
+  window.addEventListener('hashchange', function () {
+    takeAdd();
+    render();
+  });
+
+  takeAdd();
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html><head><title>Embed</title>
+<style>body{margin:0} video{position:absolute;left:0;top:0;width:100%;height:100%;background:#000}
+#btn{position:absolute;left:100px;top:100px;width:200px;height:80px;z-index:2}</style>
+</head>
+<body>
+<video id="v"></video>
+<button id="btn">Player button</button>
+<script>
+  window.calls = [];
+  window.clicked = false;
+  var v = document.getElementById('v');
+  var t = 30;
+  v.play = function () { calls.push('play'); return Promise.resolve(); };
+  v.pause = function () { calls.push('pause'); };
+  Object.defineProperty(v, 'currentTime', {
+    get: function () { return t; },
+    set: function (x) { t = x; calls.push('seek:' + x); }
+  });
+  document.getElementById('btn').addEventListener('click', function () { window.clicked = true; });
+</script>
+</body></html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html><head><title>Popup test</title>
+<style>body{margin:0;font:20px sans-serif} .b{position:absolute;width:300px;height:100px;display:block;background:#ddd}</style>
+</head>
+<body>
+<button id="play" class="b" style="left:100px;top:100px">Play</button>
+<a id="same" class="b" style="left:500px;top:100px" href="/page2.html" target="_blank">Same-site new window</a>
+<a id="cross" class="b" style="left:900px;top:100px" href="http://other.test/" target="_blank">Other site new window</a>
+<a id="auto" href="http://other.test/auto" target="_blank" style="display:none">auto</a>
+<script>
+  window.played = false;
+  window.openResult = 'none';
+  // Popunder: the first click anywhere opens an ad window.
+  document.addEventListener('click', function () {
+    var w = window.open('http://popads.net/landing', '_blank');
+    window.openResult = w ? (w.closed ? 'closed' : 'window') : 'null';
+  });
+  document.getElementById('play').addEventListener('click', function () { window.played = true; });
+  if (location.search.indexOf('auto') !== -1) {
+    setTimeout(function () { document.getElementById('auto').click(); }, 300);
+  }
+</script>
+</body></html>
