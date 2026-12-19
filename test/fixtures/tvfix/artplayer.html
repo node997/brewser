@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<title>ArtPlayer</title>
+<style>
+  body { margin: 0; background: #000; }
+  #art { width: 1280px; height: 720px; margin: 40px auto; }
+</style>
+</head>
+<body>
+<div id="art"></div>
+<script src="http://tvfix.test/first.js"></script>
+<script src="http://cdn.test/artplayer/artplayer.js"></script>
+<script>
+  window.state = 'starting';
+  var art = new Artplayer({ container: '#art', url: 'http://embed.test/clip.webm' });
+  art.on('ready', function () { window.state = 'ready'; });
+  art.on('video:playing', function () { window.state = 'playing'; });
+</script>
+</body>
+</html>

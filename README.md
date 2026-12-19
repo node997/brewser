@@ -62,6 +62,26 @@ address when you report a problem.
 If holding OK does nothing at all on a page, Brewser isn't running there:
 restart TizenBrew and open the page again.
 
+## Older TVs: the TV fix
+
+Samsung TVs keep the browser engine they shipped with: a 2019 TV runs
+Chromium 63, from 2017. Many sites and video players are now written in newer
+JavaScript that such an engine can't read at all, so the player never starts
+and its spinner keeps turning, in any browser on that TV.
+
+Brewser fixes that by itself. When a page fails because a script is too new
+for the TV, Brewser rewrites the script into older JavaScript, runs it, and
+remembers the site. From then on it runs that site's scripts itself, in their
+original order, rewriting the ones the TV can't read. The first visit may
+reload the page once ("Fixing this page for your TV"). Sites that work don't
+change at all.
+
+It also adds newer built-in functions that old engines lack.
+
+Limits: Brewser can only rewrite scripts it is allowed to read. That covers
+the site's own scripts and those from public CDNs, but not scripts another
+site serves without permission to read them.
+
 ## What the ad blocker does
 
 - Stops scripts, frames, images and requests from about 49,000 known ad servers
@@ -87,7 +107,7 @@ protection (Netflix, Disney+ and similar) don't play in a TizenBrew module.
 TizenBrew loads Brewser from GitHub through the jsDelivr CDN. New versions can
 take up to a day to reach your TV because of the CDN's cache. Restart TizenBrew
 to pick them up. To get a specific version right away, remove the module and
-add it again as `node997/brewser@1.0.3` (with the version you want).
+add it again as `node997/brewser@1.0.4` (with the version you want).
 
 ## For developers
 
@@ -96,6 +116,16 @@ TizenBrew opens `websiteURL` (the home page in `docs/`, served by GitHub Pages)
 and evaluates `dist/userScript.js` in every page and frame the TV loads after
 that. The top frame draws the cursor and menu, and every frame runs the ad
 blocker. The frames talk to each other with `postMessage`.
+
+TizenBrew sends `dist/userScript.js` to the TV again for every page and frame,
+and only once the page has started, so the file is kept small (about 50 KB):
+the bigger it is, the more of the page's own scripts run before Brewser does.
+Brewser loads the rest from jsDelivr, from the same version:
+
+- `dist/blocklist.txt`: the ad-server table, loaded as Brewser starts.
+- `dist/lower.js`: the TV fix's script rewriter (Sucrase), loaded only on
+  pages that need it. Babel is loaded from jsDelivr for the rare scripts
+  Sucrase can't handle.
 
 ```bash
 npm install
@@ -114,12 +144,13 @@ npm run blocklist # refresh src/blocklist-data.js from EasyList
 ```
 
 - `src/`: module source, bundled by Rollup and compiled by Babel to plain ES5 for 2017 TVs.
-- `dist/userScript.js`: the built file TizenBrew loads. It is committed, because jsDelivr serves the repository as-is.
+- `dist/`: the built files (`userScript.js`, `blocklist.txt`, `lower.js`). They are committed, because jsDelivr serves the repository as-is.
 - `docs/`: the home page (GitHub Pages).
-- `test/`: Playwright tests. They inject the script the way TizenBrew does (DevTools `Runtime.evaluate` in every new context) and run it against fake sites with popup and overlay tricks.
+- `test/`: Playwright tests. They inject the script the way TizenBrew does (DevTools `Runtime.evaluate` in every new context) and run it against fake sites with popup and overlay tricks, with video autoplay allowed only after user interaction (desktop Chrome's rule). The TV fix tests make the browser pretend to be an old engine, and use real players (Plyr, ArtPlayer).
 
 **Release:** bump `version` in `package.json`, run `npm test`, commit
-`dist/userScript.js`, merge to `main`, and tag `vX.Y.Z`.
+`dist/`, merge to `main`, and tag `vX.Y.Z`. Brewser loads its other files
+from that tag, so the tag must exist.
 
 ## License
 

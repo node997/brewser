@@ -12,6 +12,7 @@
 import { isAdHost, isAdUrl, hostOf, sameSite } from './blocklist';
 import { isTop, send, sendUp, on, fromParent, frameFor } from './messaging';
 import { prepare as prepareFrames, prepareAll as prepareAllFrames } from './frames';
+import * as tvfix from './compat/scripts';
 
 export var state = {
   on: true,
@@ -118,6 +119,7 @@ function wrapInsert(proto, name, argIndex) {
     for (var i = from; i < to; i++) {
       if (state.on) checkNode(arguments[i]);
       prepareFrames(arguments[i]);
+      tvfix.inserting(arguments[i]);
     }
     return orig.apply(this, arguments);
   };
@@ -132,6 +134,7 @@ function wrapSrcSetter(ctor, prop) {
     enumerable: d.enumerable,
     get: d.get,
     set: function (v) {
+      if (this.nodeName === 'SCRIPT') tvfix.settingSrc(this, v);
       if (state.on && isAdUrl(v)) {
         noteBlocked(this.nodeName.toLowerCase());
         if (this.nodeName === 'SCRIPT') {
@@ -143,6 +146,17 @@ function wrapSrcSetter(ctor, prop) {
       d.set.call(this, v);
     }
   });
+}
+
+// Scripts the HTML parser added, in order, for the TV fix.
+function parsedScripts(n) {
+  if (!tvfix.isActive()) return;
+  if (n.nodeName === 'SCRIPT') {
+    tvfix.parsed(n);
+  } else if (n.firstElementChild) {
+    var list = n.getElementsByTagName('script');
+    for (var i = 0; i < list.length; i++) tvfix.parsed(list[i]);
+  }
 }
 
 function hookDom() {
@@ -163,6 +177,7 @@ function hookDom() {
 
   var setAttr = EP.setAttribute;
   EP.setAttribute = function (name, value) {
+    if (this.nodeName === 'SCRIPT' && String(name).toLowerCase() === 'src') tvfix.settingSrc(this, value);
     if (
       state.on &&
       (this.nodeName === 'SCRIPT' || this.nodeName === 'IFRAME') &&
@@ -189,6 +204,7 @@ function hookDom() {
         if (n.nodeType !== 1) continue;
         if (!state.on) {
           prepareFrames(n);
+          parsedScripts(n);
           continue;
         }
         if (SRC_ATTR[n.nodeName]) {
@@ -200,6 +216,7 @@ function hookDom() {
           scrub(n);
         }
         prepareFrames(n);
+        parsedScripts(n);
       }
     }
   });

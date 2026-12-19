@@ -8,7 +8,7 @@ import { send, sendUp, on, fromParent, isTop } from './messaging';
 var hoverEl = null;
 var pending = null; // a click passed to a frame, waiting for its answer
 var onMissed = null;
-var ANSWER_MS = 900;
+var ANSWER_MS = 1500;
 var RETRIES = 3;
 
 function isFrame(el) {
@@ -118,7 +118,9 @@ function clickFrame(frame, x, y) {
     win: frame.contentWindow,
     timer: setTimeout(function () {
       pending = null;
-      missed(hostOfFrame(frame));
+      // A frame that has Brewser but is busy answers late; only a frame
+      // Brewser never heard from can't be reached.
+      if (!frame.__brewserHello) missed(hostOfFrame(frame));
     }, ANSWER_MS)
   };
   send(frame.contentWindow, 'click', { x: x - o.x, y: y - o.y });

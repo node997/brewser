@@ -27,7 +27,7 @@ const KEY_NAMES = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'Arrow
 
 const TYPES = {
   '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.png': 'image/png',
-  '.webm': 'video/webm'
+  '.webm': 'video/webm', '.css': 'text/css', '.txt': 'text/plain'
 };
 
 function fileFor(url) {
@@ -38,6 +38,19 @@ function fileFor(url) {
   else if (u.hostname === 'other.test') dir = path.join(fixtures, 'other');
   else if (u.hostname === 'player.test') dir = path.join(fixtures, 'player');
   else if (u.hostname === 'stream.test') dir = path.join(fixtures, 'stream');
+  else if (u.hostname === 'tvfix.test') dir = path.join(fixtures, 'tvfix');
+  else if (u.hostname === 'cdn.test') {
+    // Real players from npm, as sites load them from a CDN.
+    const m = /^\/(plyr|artplayer)\/(.+)$/.exec(rel);
+    if (!m) return null;
+    dir = path.join(root, 'node_modules', m[1], 'dist');
+    rel = '/' + m[2];
+  } else if (u.hostname === 'cdn.jsdelivr.net' && /^\/gh\/node997\/brewser(@[^/]+)?\/dist\/(lower\.js|blocklist\.txt)$/.test(rel)) {
+    // Brewser's own files that the TV loads from jsDelivr: the script fixer
+    // and the ad-server table.
+    dir = path.join(root, 'dist-test');
+    rel = '/' + rel.split('/').pop();
+  }
   else if (u.hostname === 'embed.test') dir = path.join(fixtures, 'embed');
   else if (u.hostname === 'html.duckduckgo.com') {
     dir = path.join(fixtures, 'ddg');
@@ -69,8 +82,10 @@ export async function launch(opts = {}) {
   return chromium.launch({ args });
 }
 
+// opts.prelude: code run just before Brewser in every page and frame (for
+// example to make Brewser treat this browser as an old TV engine).
 export async function open(browser, url, opts = {}) {
-  const bundle = fs.readFileSync(bundlePath, 'utf8');
+  const bundle = (opts.prelude ? opts.prelude + ';\n' : '') + fs.readFileSync(bundlePath, 'utf8');
   const context = await browser.newContext({
     viewport: opts.viewport || { width: 1920, height: 1080 },
     deviceScaleFactor: opts.scale || 1
@@ -83,6 +98,9 @@ export async function open(browser, url, opts = {}) {
     const file = fileFor(reqUrl);
     if (!file) return route.abort();
     if (reqUrl.endsWith('/slow.js')) await new Promise((r) => setTimeout(r, 300));
+    // Scripts from the network take a moment on a TV too; without it the
+    // page could run them all before Brewser starts.
+    else if (/^http:\/\/(tvfix|cdn)\.test\/.*\.js$/.test(reqUrl)) await new Promise((r) => setTimeout(r, 60));
     return route.fulfill({
       status: 200,
       contentType: TYPES[path.extname(file)] || 'text/plain',

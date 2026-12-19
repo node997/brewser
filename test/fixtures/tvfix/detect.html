@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+<head>
+<title>Fails on an old engine</title>
+<script>window.log = [];</script>
+<script src="/first.js"></script>
+<script src="/lib.js"></script>
+<script>
+  window.loads = (sessionStorage.getItem('loads') | 0) + 1;
+  sessionStorage.setItem('loads', window.loads);
+</script>
+<script>
+  // On a real old TV, lib.js above fails to parse. Here (a modern browser
+  // pretending to be old) that error is staged on the first load.
+  if (window.__stageParseError && window.loads === 1) throw new SyntaxError('Unexpected token .');
+</script>
+</head>
+<body><p>detect</p></body>
+</html>
