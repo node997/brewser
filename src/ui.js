@@ -35,7 +35,8 @@ var CSS =
   '.btn.warn{color:#ffb4a8}' +
   '.f{background:#f2f4f8!important;color:#10131a!important;border-color:#4da3ff!important}' +
   '.addr.f{background:#fff!important}' +
-  '.hint{margin-top:1.4vh;font-size:1.9vh;color:#a9b0bf}';
+  '.hint{margin-top:1.4vh;font-size:1.9vh;color:#a9b0bf}' +
+  '.check{margin-top:.8vh;font-size:1.6vh;color:#6f7787;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}';
 
 var CURSOR_SVG =
   '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
@@ -54,8 +55,14 @@ function make(root, tag, cls, html) {
   return el;
 }
 
+// Only the full-screen element (and what is inside it) is drawn while the
+// page is full screen, so Brewser moves inside it when it can hold children.
+var NO_CHILDREN = /^(VIDEO|IFRAME|EMBED|OBJECT|IMG|CANVAS|INPUT|TEXTAREA|SELECT)$/;
+
 function attach() {
   var parent = document.documentElement;
+  var fs = document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement;
+  if (fs && fs !== parent && !NO_CHILDREN.test(fs.tagName)) parent = fs;
   if (parent && host.parentNode !== parent) parent.appendChild(host);
 }
 
@@ -84,6 +91,8 @@ export function mount() {
   attach();
   // Some pages rewrite the whole document; put Brewser back if so.
   setInterval(attach, 2000);
+  document.addEventListener('fullscreenchange', attach);
+  document.addEventListener('webkitfullscreenchange', attach);
 }
 
 export function toast(text, ms) {

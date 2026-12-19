@@ -144,8 +144,20 @@ export function fullscreenElement() {
   return document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || null;
 }
 
+var PLAYER_TAGS = { VIDEO: 1, IFRAME: 1, EMBED: 1, OBJECT: 1 };
+
+// The element showing a video full screen, if any. Some TVs report the whole
+// page as full screen; that is not a video and must not take the arrow keys
+// away from the cursor.
+function fullscreenPlayer() {
+  var el = fullscreenElement();
+  if (!el || el === document.documentElement || el === document.body) return null;
+  if (PLAYER_TAGS[el.tagName]) return el;
+  return el.querySelector && el.querySelector('video,iframe,embed,object') ? el : null;
+}
+
 export function isFilled() {
-  return !!(fullscreenElement() || fillEl);
+  return !!(fillEl || fullscreenPlayer());
 }
 
 function requestFullscreen(el) {
@@ -195,7 +207,7 @@ export function toggleFill() {
 }
 
 export function exitFill() {
-  if (fullscreenElement()) exitFullscreen();
+  if (fullscreenPlayer()) exitFullscreen();
   clearCssFill();
   if (fillFrame) send(fillFrame.contentWindow, 'fill', false);
   fillFrame = null;

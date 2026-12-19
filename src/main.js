@@ -15,6 +15,7 @@ import * as keys from './keys';
 import { siteBlockingOn } from './settings';
 import { COUNT } from './blocklist-data';
 import { isAdHost } from './blocklist';
+import * as diag from './diag';
 
 var isTop = messaging.isTop;
 
@@ -26,6 +27,27 @@ function alreadyRunning() {
   } catch (e) {
     return true;
   }
+}
+
+// TizenBrew runs this file in every script context it is told about, and a
+// page can have extra "isolated worlds" next to its own. Those share the page
+// but not its variables, so a second copy would draw a second cursor that
+// never moves. Copies find each other with a DOM event, which every world
+// shares: the copy already running answers by cancelling it.
+var CLAIM = '__brewser_claim';
+
+function anotherCopyRunning() {
+  try {
+    var e = document.createEvent('Event');
+    e.initEvent(CLAIM, false, true);
+    if (!document.dispatchEvent(e)) return true;
+    document.addEventListener(CLAIM, function (ev) {
+      ev.preventDefault();
+    }, true);
+  } catch (err) {
+    // Very old engine: assume this is the only copy.
+  }
+  return false;
 }
 
 function supported() {
@@ -62,14 +84,15 @@ function startTop() {
         menu: menu,
         blocker: blocker.state,
         listSize: COUNT,
-        isAdHost: isAdHost
+        isAdHost: isAdHost,
+        diag: diag
       };
     }
   });
 }
 
 (function () {
-  if (alreadyRunning() || !supported()) return;
+  if (alreadyRunning() || !supported() || anotherCopyRunning()) return;
   try {
     messaging.start();
     blocker.init(isTop ? siteBlockingOn() : true);
@@ -78,6 +101,6 @@ function startTop() {
     if (isTop) startTop();
     else keys.init();
   } catch (e) {
-    if (window.console && console.error) console.error('Brewser failed to start', e);
+    diag.noteError('start', e);
   }
 })();

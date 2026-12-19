@@ -82,7 +82,8 @@ export async function open(browser, url, opts = {}) {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Runtime.enable');
   cdp.on('Runtime.executionContextCreated', ({ context: ctx }) => {
-    if (ctx.auxData && ctx.auxData.isDefault === false) return; // Playwright's own worlds
+    // Exactly like TizenBrew: every context, isolated worlds included
+    // (Playwright's own world stands in for any extra world on a TV).
     cdp.send('Runtime.evaluate', { expression: bundle, contextId: ctx.id }).catch(() => {});
   });
   const t = { context, page, cdp, requests, errors };
