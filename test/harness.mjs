@@ -95,6 +95,11 @@ export async function open(browser, url, opts = {}) {
   await context.route('**/*', async (route) => {
     const reqUrl = route.request().url();
     requests.push(reqUrl);
+    if (reqUrl.indexOf('brewser-clock=') !== -1) {
+      // Brewser's clock check: answer with the server time the test wants
+      // (opts.clockSkewMs ahead of this machine).
+      return route.fulfill({ status: 404, headers: { date: new Date(Date.now() + (opts.clockSkewMs || 0)).toUTCString() }, body: '' });
+    }
     const file = fileFor(reqUrl);
     if (!file) return route.abort();
     if (reqUrl.endsWith('/slow.js')) await new Promise((r) => setTimeout(r, 300));

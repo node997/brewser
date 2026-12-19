@@ -497,14 +497,12 @@ test('on a modern engine the TV fix stays out of the way', async () => {
   });
 });
 
-test('the TV fix turns itself on when a page fails, without reloading it', async () => {
+test('the TV fix turns itself on when a page fails, and loads the page once more', async () => {
   await withPage(null, async (t) => {
     await t.page.goto('http://tvfix.test/detect.html');
-    await waitQuiet(t, "window.__brewserTest && localStorage.getItem('brewser.tvfix') === '1'", 8000);
-    assert.match(await quiet(t, 'window.__brewserTest.diag.summary()'), /TV fix: .+ is too new for this TV/);
-    await sleep(500);
-    assert.equal(await quiet(t, 'window.loads'), 1, 'not reloaded');
+    await waitQuiet(t, "window.loads === 2 && window.__brewserTest && localStorage.getItem('brewser.tvfix2') === '1'", 8000);
     assert.equal(await quiet(t, 'window.libValue'), 1);
+    assert.match(await quiet(t, 'window.__brewserTest.diag.summary()'), /TV fix: rewrote lib\.js/);
   }, { prelude: "window.__brewserForceTvFix = 'detect'; window.__stageParseError = true", allowErrors: true });
 });
 
@@ -521,3 +519,67 @@ for (const [name, file, playSelector] of [['Plyr', 'plyr', '.plyr__control--over
     }, { prelude: OLD_TV });
   });
 }
+
+test('a module script that fails in every browser does not turn the TV fix on', async () => {
+  await withPage(null, async (t) => {
+    await t.page.goto('http://tvfix.test/module.html');
+    await waitQuiet(t, 'window.__brewserTest', 5000);
+    await sleep(3000); // time for Brewser to notice the error and check the page
+    assert.equal(await quiet(t, "localStorage.getItem('brewser.tvfix2')"), null);
+    assert.doesNotMatch(await quiet(t, 'window.__brewserTest.diag.summary()'), /TV fix/);
+  }, { prelude: "window.__brewserForceTvFix = 'detect'", allowErrors: true });
+});
+
+test('with ads allowed, popups and new windows are still blocked', async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    await quiet(t, "sessionStorage.setItem('brewser.ads', 'allowed')");
+    await t.page.reload();
+    await ready(t);
+    assert.equal(await quiet(t, 'window.__brewserTest.blocker.on'), false, 'ad blocking is off');
+    await aimAt(t, 'play');
+    await press(t, KEYS.ENTER);
+    await sleep(400);
+    assert.equal(await quiet(t, 'window.playClicks'), 1);
+    assert.equal(await quiet(t, 'window.openResult'), 'window', 'the popunder got the stand-in window');
+    assert.equal(t.context.pages().length, 1, 'no new window');
+  });
+});
+
+test('settings saved by older Brewser versions are cleared', async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    // What 1.0.4 left behind: ads turned off for good, a TV fix flag.
+    await quiet(t, "localStorage.setItem('brewser.adblock', 'off'); localStorage.setItem('brewser.tvfix', '1')");
+    await t.page.reload();
+    await ready(t);
+    assert.equal(await quiet(t, "localStorage.getItem('brewser.adblock')"), null);
+    assert.equal(await quiet(t, "localStorage.getItem('brewser.tvfix')"), null);
+    assert.equal(await quiet(t, 'window.__brewserTest.blocker.on'), true, 'ad blocking is back on');
+  });
+});
+
+test("a TV clock that is minutes off is corrected for the page", async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    await waitQuiet(t, "/TV clock/.test(window.__brewserTest.diag.summary())", 4000);
+    const ahead = await quiet(t, 'Date.now()') - Date.now();
+    assert.ok(Math.abs(ahead - 10 * 60000) < 3000, 'page time is 10 min ahead: ' + ahead);
+    assert.ok(Math.abs(await quiet(t, 'new Date().getTime()') - Date.now() - 10 * 60000) < 3000);
+    assert.equal(await quiet(t, 'new Date(0).getTime()'), 0, 'explicit dates are untouched');
+    assert.equal(await quiet(t, 'new Date() instanceof Date'), true);
+    assert.match(await quiet(t, 'window.__brewserTest.diag.summary()'), /TV clock 10 min slow, corrected/);
+  }, { clockSkewMs: 10 * 60000 });
+});
+
+test('a TV clock that is only seconds off is left alone', async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    await sleep(800);
+    assert.ok(Math.abs(await quiet(t, 'Date.now()') - Date.now()) < 2000);
+    assert.doesNotMatch(await quiet(t, 'window.__brewserTest.diag.summary()'), /TV clock/);
+  }, { clockSkewMs: 20000 });
+});
+
+test("the player's error code shows in the menu's check line", async () => {
+  await withPage('http://site.test/popups.html', async (t) => {
+    await quiet(t, "console.error('JW Player Error 232403. For more information see https://example.invalid')");
+    assert.match(await quiet(t, 'window.__brewserTest.diag.summary()'), /player error JW Player Error 232403/);
+  });
+});

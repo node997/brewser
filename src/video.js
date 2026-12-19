@@ -249,8 +249,38 @@ function watchPlay() {
   };
 }
 
+// Player errors (JW Player logs "JW Player Error 232403. ...") go to the
+// check line: the code says what really failed, whatever the message on the
+// screen claims.
+function notePlayerError(text) {
+  if (!isTop) {
+    sendUp('playerr', text);
+    return;
+  }
+  noteEvent('player error ' + text);
+}
+
+function watchPlayerErrors() {
+  var c = window.console;
+  if (!c || typeof c.error !== 'function') return;
+  var orig = c.error;
+  c.error = function (first) {
+    try {
+      var m = typeof first === 'string' && /(JW Player Error \d+|VIDEOJS: ERROR[^\n]{0,60}|hls\.js[^\n]{0,20}error[^\n]{0,40})/i.exec(first);
+      if (m) notePlayerError(m[1]);
+    } catch (e) {
+      // ignore
+    }
+    return orig.apply(this, arguments);
+  };
+}
+
 export function init() {
   watchPlay();
+  watchPlayerErrors();
+  on('playerr', function (text) {
+    if (typeof text === 'string') notePlayerError(text.slice(0, 80));
+  });
   on('note', function (name) {
     if (typeof name === 'string') noteRefused(name);
   });

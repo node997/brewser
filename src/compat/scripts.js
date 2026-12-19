@@ -17,9 +17,14 @@ import { isTop, sendUp, on } from '../messaging';
 import { toast } from '../ui';
 import { noteEvent } from '../diag';
 
-var FLAG_KEY = 'brewser.tvfix';
+// (A new key: 1.0.4 could remember sites by mistake; settings.js clears the
+// old one.)
+var FLAG_KEY = 'brewser.tvfix2';
+// jsDelivr first; GitHub directly if jsDelivr is busy (it answers "too many
+// requests" at times).
 var LOWER_URLS = [
   'https://cdn.jsdelivr.net/gh/node997/brewser@' + VERSION + '/dist/lower.js',
+  'https://raw.githubusercontent.com/node997/brewser/v' + VERSION + '/dist/lower.js',
   'https://cdn.jsdelivr.net/gh/node997/brewser/dist/lower.js'
 ];
 var BABEL_URL = 'https://cdn.jsdelivr.net/npm/@babel/standalone@7.29.21/babel.min.js';
@@ -574,8 +579,40 @@ function scriptsToCheck() {
   return out;
 }
 
-// Reads the scripts already in the page, in order, until test(code) says
-// one is bad. cb(index or -1, scripts, codes).
+// Module code (import/export) fails as an ordinary script in every browser,
+// new or old: it is the site's mistake, not something the TV fix can help.
+var MODULE_CODE = /(^|[;}\n\r])\s*(export\s*(\{|\*|default\b|const\b|let\b|var\b|function\b|class\b|async\b)|import\s*(\{|\*|["']|[A-Za-z_$][\w$]*\s*(,|from\b)))/;
+// Newer syntax only Babel rewrites (private fields, ??=, ||=, &&=, static
+// blocks, named regex groups).
+var BABEL_ONLY = /#[A-Za-z_$]|\?\?=|\|\|=|&&=|static\s*\{|\(\?<[A-Za-z]/;
+
+// Is this script too new for this engine, in a way Brewser can fix?
+// done(true/false), possibly later (it may load the rewriter to find out).
+function tooNew(code, done) {
+  if (!code || readable(code) || MODULE_CODE.test(code)) return done(false);
+  if (forced) return done(true);
+  reallyTooNew(code, done);
+}
+
+// The same, ignoring the tests' "pretend to be an old engine" switch: used
+// to decide which scripts never ran, so none is run twice.
+function reallyTooNew(code, done) {
+  if (!code || parses(code) || MODULE_CODE.test(code)) return done(false);
+  withLower(function (ok) {
+    var fixed = false;
+    if (ok) {
+      try {
+        fixed = parses(window.__brewserLower(code));
+      } catch (e) {
+        fixed = false;
+      }
+    }
+    done(fixed || BABEL_ONLY.test(code));
+  });
+}
+
+// Reads the scripts already in the page, in order, until test(code, done)
+// says one is bad. cb(index or -1, scripts, codes).
 function firstBad(list, test, cb) {
   var codes = [];
   var bytes = 0;
@@ -584,19 +621,22 @@ function firstBad(list, test, cb) {
     if (i >= list.length || bytes > CHECK_LIMIT) return cb(-1, list, codes);
     var n = i++;
     var el = list[n];
+    var judge = function (code) {
+      if (code === null) return next();
+      bytes += code.length;
+      test(code, function (bad) {
+        if (bad) cb(n, list, codes);
+        else next();
+      });
+    };
     if (!el.getAttribute('src')) {
       codes[n] = el.text || '';
-      bytes += codes[n].length;
-      if (codes[n] && !test(codes[n])) return cb(n, list, codes);
-      return next();
+      judge(codes[n]);
+      return;
     }
     getText(el.src, function (text) {
       codes[n] = text;
-      if (text !== null) {
-        bytes += text.length;
-        if (!test(text)) return cb(n, list, codes);
-      }
-      next();
+      judge(text);
     });
   };
   next();
@@ -610,7 +650,7 @@ function check() {
   if (checking || active || checks >= 2) return;
   checks++;
   checking = true;
-  firstBad(scriptsToCheck(), readable, function (n, list) {
+  firstBad(scriptsToCheck(), tooNew, function (n, list) {
     checking = false;
     if (n >= 0) activate(list[n]);
   });
@@ -641,7 +681,7 @@ var repairing = false;
 // script on, in order and rewritten, before any script that comes later.
 function repair() {
   repairing = true;
-  firstBad(scriptsToCheck(), parses, function (n, list, codes) {
+  firstBad(scriptsToCheck(), reallyTooNew, function (n, list, codes) {
     var items = [];
     for (var i = 0; i < list.length; i++) {
       if (n < 0 || i < n) {
@@ -667,6 +707,7 @@ function repair() {
 // behind (const/let/class) that block running it again. Then the page is
 // loaded once more: the site is remembered now, so Brewser holds its scripts
 // from the start.
+// Returns true if it reloads.
 function reloadOnce() {
   redeclared = false;
   var key = 'brewser.tvfix.reloaded';
@@ -675,16 +716,17 @@ function reloadOnce() {
     var ss = window.sessionStorage;
     if (ss.getItem(key) === here) {
       report('TV fix: reloaded once already');
-      return;
+      return false;
     }
     ss.setItem(key, here);
   } catch (e) {
-    return;
+    return false;
   }
   report('TV fix: reloading this page once', 'Fixing this page for your TV');
   setTimeout(function () {
     location.reload();
   }, 200);
+  return true;
 }
 
 function watchClashes() {
@@ -693,15 +735,19 @@ function watchClashes() {
   }, true);
 }
 
-// Turns TV fix mode on for this page (and remembers the site).
+// Turns TV fix mode on (and remembers the site). The page has already run
+// (and failed), so it is loaded again once: Brewser then runs its scripts
+// from the start. If that isn't possible, they are repaired in place.
 function activate(el) {
   if (active) return;
+  var name = shortName(el && el.getAttribute('src') ? el.src : '');
+  var remembered = setFlag();
+  if (!remembered) report("TV fix: can't remember this site");
+  report('TV fix: ' + name + ' is too new for this TV', true);
+  if (remembered && reloadOnce()) return;
   active = true;
   watchLateListeners();
   watchClashes();
-  var name = shortName(el && el.getAttribute('src') ? el.src : '');
-  if (!setFlag()) report("TV fix: can't remember this site");
-  report('TV fix: ' + name + ' is too new for this TV', true);
   repair();
 }
 
@@ -754,7 +800,7 @@ export function init() {
     return;
   }
   // A script that already failed before Brewser started.
-  firstBad(scriptsToCheck(), parses, function (n, list) {
+  firstBad(scriptsToCheck(), reallyTooNew, function (n, list) {
     if (n >= 0) activate(list[n]);
   });
   window.addEventListener('error', function (e) {

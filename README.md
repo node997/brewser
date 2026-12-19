@@ -44,7 +44,7 @@ opens the menu.
 - **Address bar** (press ▲ to reach it): type an address, or anything else to search DuckDuckGo.
 - **Back / Forward / Reload / Home**
 - **Add to Home**: puts the current site on your home page. Use **Edit** on the home page to remove sites.
-- **Ads: blocked / allowed**: turns ad blocking off or on for the current site only, then reloads it.
+- **Ads: blocked / allowed**: allows ads on the current site until TizenBrew restarts, then reloads it. Popups and new windows stay blocked either way: on a TV they would take over the app.
 - **Fill screen**: makes the page's video fill the screen. In full screen, OK plays/pauses, ◀ ▶ jump 10 seconds, and Back exits.
 - **Open player** (on pages with an embedded player): opens the player on its own, without the site around it. Use it if a player doesn't react to the remote.
 
@@ -56,8 +56,17 @@ mouse also works.
 Hold OK to open the menu. The grey line at the bottom shows the Brewser
 version and the last buttons it received (for example `39↓ 39↑` is Right
 pressed and released), where it thinks the cursor is and the screen size the
-TV reports, plus any problem it hit. Send that line along with the site's
-address when you report a problem.
+TV reports, what the TV fix did, the error code of a video player that
+failed (for example `JW Player Error 232403`), and any problem it hit. Send
+that line along with the site's address when you report a problem.
+
+### A video says "your ISP may be blocking" it
+
+Some players show that for any failure. The error code in the grey line says
+what really happened. Many players make a short-lived access token from the
+TV's clock, so a TV whose clock is off gets refused: Brewser checks the clock
+once per site and, if it is more than 90 seconds off, gives pages the right
+time (the grey line then says "TV clock … corrected").
 
 If holding OK does nothing at all on a page, Brewser isn't running there:
 restart TizenBrew and open the page again.
@@ -70,11 +79,11 @@ JavaScript that such an engine can't read at all, so the player never starts
 and its spinner keeps turning, in any browser on that TV.
 
 Brewser fixes that by itself. When a page fails because a script is too new
-for the TV, Brewser rewrites the script into older JavaScript, runs it, and
-remembers the site. From then on it runs that site's scripts itself, in their
-original order, rewriting the ones the TV can't read. The first visit may
-reload the page once ("Fixing this page for your TV"). Sites that work don't
-change at all.
+for the TV, Brewser remembers the site and loads the page once more ("Fixing
+this page for your TV"). From then on it runs that site's scripts itself, in
+their original order, rewriting the ones the TV can't read. Sites that work
+don't change at all, and a script that fails in every browser (a site's own
+mistake) doesn't turn the fix on.
 
 It also adds newer built-in functions that old engines lack.
 
@@ -107,7 +116,7 @@ protection (Netflix, Disney+ and similar) don't play in a TizenBrew module.
 TizenBrew loads Brewser from GitHub through the jsDelivr CDN. New versions can
 take up to a day to reach your TV because of the CDN's cache. Restart TizenBrew
 to pick them up. To get a specific version right away, remove the module and
-add it again as `node997/brewser@1.0.4` (with the version you want).
+add it again as `node997/brewser@1.0.5` (with the version you want).
 
 ## For developers
 

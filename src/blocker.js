@@ -320,11 +320,12 @@ function sealOpen(win, fn) {
 
 function hookPopups() {
   var origOpen = window.open;
+  // Always on, even with ads allowed: a TV has no tabs, and a popup would
+  // take over the whole app.
   var guardedOpen = function (url) {
-    if (!state.on) return origOpen.apply(window, arguments);
     var host = url ? hostOf(url) : '';
     // A page opening one of its own pages because you clicked: show it here.
-    if (state.userClick && url && host && !isAdHost(host) && sameSite(host, location.hostname)) {
+    if (state.userClick && url && host && !(state.on && isAdHost(host)) && sameSite(host, location.hostname)) {
       location.href = url;
       return window;
     }
@@ -340,7 +341,7 @@ function hookPopups() {
       enumerable: d.enumerable,
       get: function () {
         var w = d.get.call(this);
-        if (w && state.on) {
+        if (w) {
           try {
             if (!w.__brewserSealed) {
               w.__brewserSealed = true;
@@ -376,13 +377,12 @@ function hide(el) {
 }
 
 function onLinkClick(e) {
-  if (!state.on) return;
   var a = closestLink(e.target);
   if (!a) return;
   var href = a.href;
   if (!/^https?:/i.test(href)) return;
   var host = hostOf(href);
-  if (isAdHost(host)) {
+  if (state.on && isAdHost(host)) {
     e.preventDefault();
     e.stopImmediatePropagation();
     hide(a);
