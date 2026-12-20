@@ -1,17 +1,63 @@
 # Brewser
 
-A light, fast web browser with built-in ad blocking for Samsung TVs, run
-through [TizenBrew](https://github.com/reisxd/TizenBrew).
-
-- Moves around any website with a cursor driven by the remote's arrow keys.
-- Blocks popups, ad scripts, ad frames and invisible click traps, which are
-  the usual tricks on free streaming sites.
-- Searches with DuckDuckGo's lightweight results page.
-- Has a home page with your own sites.
-- Works on every TV TizenBrew supports (Tizen 3.0 / 2017 and newer).
+An ad-free web browser for Samsung TVs, run through
+[TizenBrew](https://github.com/reisxd/TizenBrew). It works with a normal TV
+remote.
 
 For YouTube, use [TizenTube](https://github.com/reisxd/TizenTube) instead:
 it is made for YouTube and does a better job there.
+
+## What it does
+
+- **Browse with the remote.** The arrow keys move a cursor, OK clicks, and
+  holding OK opens Brewser's menu with an address bar.
+- **Blocks ads and popups.** Scripts, frames and requests from about 49,000
+  known ad servers (from [EasyList](https://easylist.to), the list behind
+  uBlock Origin and Brave) are stopped. Popups and new windows are always
+  blocked, and invisible layers that catch your first click are removed.
+- **Search and a home page.** Type anything in the address bar to search
+  DuckDuckGo, and keep your favourite sites on Brewser's home page.
+- **Video on web pages.** Play/Pause and ⏪/⏩ on the remote control the video
+  on the page, **Fill screen** makes it fill the TV, and videos embedded from
+  other sites can start with sound.
+- **Helps older TVs.** On older TVs, Brewser rewrites newer website code into
+  code the TV can run, so more sites work.
+
+## What Brewser can't do
+
+Your TV's browser engine is fixed by its model year. Samsung doesn't update it,
+and Brewser can't replace it: Brewser runs inside that engine. How well modern
+sites work therefore depends on the year of your TV:
+
+| TV model year | Browser engine | What to expect |
+|---|---|---|
+| 2017, 2018 | Chromium 47, 56 | Simple sites work. Many modern sites don't, even with Brewser's fix. |
+| 2019, 2020 | Chromium 63, 69 | Many modern sites need Brewser's fix, and some still won't work. |
+| 2021, 2022 | Chromium 76, 85 | Most sites work. Some need the fix. |
+| 2023 and newer | Chromium 94 and newer | Nearly all sites work without the fix. |
+
+(Engine versions from Samsung's
+[web engine specifications](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html).)
+
+- **The fix can't rescue every site.** It rewrites newer JavaScript and adds
+  missing functions, but it can't add newer page styling or video formats the
+  engine lacks. It can also only rewrite code it is allowed to read: the
+  site's own and code on public CDNs.
+- **Some sites refuse old TV browsers.** Some websites and video hosts block
+  old browsers on their own servers. A video player may then claim that "your
+  ISP may be blocking" it, which is often wrong. Brewser can't get around
+  such blocks.
+- **Paid streaming services** with copy protection (Netflix, Disney+ and
+  similar) don't play.
+- **No Bluetooth devices.** Web pages on the TV can't connect to Bluetooth
+  sensors, such as a bike's power meter.
+- **No tabs or new windows.** Links meant for a new tab open in the same
+  screen.
+- **No ad blocker catches everything.** Ads served from a site's own servers
+  can get through.
+
+On an older TV, if you need a fully modern browser, a streaming stick with an
+up-to-date browser, plugged into the TV's HDMI port, is the better tool.
 
 ## Install
 
@@ -20,148 +66,70 @@ it is made for YouTube and does a better job there.
 3. Type `node997/brewser` and confirm.
 4. Back on TizenBrew's start screen, open **Brewser**.
 
-Brewser starts on its home page,
-[node997.github.io/brewser](https://node997.github.io/brewser/), which is
-served by GitHub Pages from the `docs/` folder on `main`.
+## Updating
+
+New versions reach your TV by themselves, within about a day. To update right
+away, or to clean up old entries:
+
+1. In TizenBrew's **Module Manager**, select each old Brewser entry and confirm
+   removing it.
+2. Add `node997/brewser` again, or `node997/brewser@1.0.5` for a specific
+   version (the versions are on the
+   [Releases](https://github.com/node997/brewser/releases) page).
+3. Exit TizenBrew completely and open it again.
 
 ## Remote control
 
 | Button | What it does |
 |---|---|
-| Arrows | Move the cursor. Hold to go faster. Push against the screen edge to scroll |
+| Arrows | Move the cursor. Hold to go faster. Push against the edge of the screen to scroll |
 | OK | Click |
 | **Hold OK** | Open the menu |
-| Back | Previous page (or close the menu, or leave full-screen video). On the home page it returns to TizenBrew |
+| Back | Previous page (or close the menu, or leave full-screen video) |
 | CH ▲ / CH ▼ | Scroll up / down a screen |
 | Play/Pause | Play or pause the video on the page |
 | ⏪ / ⏩ | Jump 10 seconds back / forward |
 
 Pushing the cursor against the top of a page that is already at the top also
-opens the menu.
+opens the menu. Text fields open the TV's on-screen keyboard; a USB or
+Bluetooth keyboard or mouse also works.
 
-**Menu:** Arrows move, OK picks, Back closes.
+**Menu:** arrows move, OK picks, Back closes.
 
-- **Address bar** (press ▲ to reach it): type an address, or anything else to search DuckDuckGo.
+- **Address bar** (press ▲ to reach it): type an address, or anything else to search.
 - **Back / Forward / Reload / Home**
 - **Add to Home**: puts the current site on your home page. Use **Edit** on the home page to remove sites.
-- **Ads: blocked / allowed**: allows ads on the current site until TizenBrew restarts, then reloads it. Popups and new windows stay blocked either way: on a TV they would take over the app.
-- **Fill screen**: makes the page's video fill the screen. In full screen, OK plays/pauses, ◀ ▶ jump 10 seconds, and Back exits.
-- **Open player** (on pages with an embedded player): opens the player on its own, without the site around it. Use it if a player doesn't react to the remote.
+- **Ads: blocked / allowed**: allows ads on the current site until TizenBrew restarts. Popups and new windows stay blocked either way.
+- **Fill screen**: makes the page's video fill the screen. OK then plays or pauses, ◀ ▶ jump 10 seconds, and Back leaves full screen.
+- **Open player** (on pages with a player from another site): opens just the player, without the page around it.
 
-Text fields open the TV's on-screen keyboard. A USB or Bluetooth keyboard or
-mouse also works.
+## When a site doesn't work
 
-### If the remote doesn't work on a page
+Hold OK to open the menu. The grey line at the bottom says what Brewser saw on
+that page. The most common notes:
 
-Hold OK to open the menu. The grey line at the bottom shows the Brewser
-version and the last buttons it received (for example `39↓ 39↑` is Right
-pressed and released), where it thinks the cursor is and the screen size the
-TV reports, what the TV fix did, the error code of a video player that
-failed (for example `JW Player Error 232403`), and any problem it hit. Send
-that line along with the site's address when you report a problem.
+- `TV fix: rewrote …`: normal on older TVs. Brewser rewrote a script so the TV
+  can run it.
+- `TV fix: … is too new for this TV`, with "Fixing this page for your TV" on
+  screen: Brewser turned its fix on for this site and loaded the page once
+  more.
+- `player error JW Player Error 232403` (or another number ending in 403): the
+  site's video server refused your TV. Brewser can't change that; try another
+  server on the site, or another device.
+- `TV clock … corrected`: your TV's clock is off, and Brewser gives pages the
+  right time (some video players need it).
+- `click didn't reach …`: Brewser can't reach inside that player. Try
+  **Open player** in the menu.
 
-### A video says "your ISP may be blocking" it
+If holding OK does nothing at all, Brewser isn't running on that page: exit
+TizenBrew, open it again, and go back to the page.
 
-Some players show that for any failure. The error code in the grey line says
-what really happened. Many players make a short-lived access token from the
-TV's clock, so a TV whose clock is off gets refused: Brewser checks the clock
-once per site and, if it is more than 90 seconds off, gives pages the right
-time (the grey line then says "TV clock … corrected").
-
-If holding OK does nothing at all on a page, Brewser isn't running there:
-restart TizenBrew and open the page again.
-
-## Older TVs: the TV fix
-
-Samsung TVs keep the browser engine they shipped with: a 2019 TV runs
-Chromium 63, from 2017. Many sites and video players are now written in newer
-JavaScript that such an engine can't read at all, so the player never starts
-and its spinner keeps turning, in any browser on that TV.
-
-Brewser fixes that by itself. When a page fails because a script is too new
-for the TV, Brewser remembers the site and loads the page once more ("Fixing
-this page for your TV"). From then on it runs that site's scripts itself, in
-their original order, rewriting the ones the TV can't read. Sites that work
-don't change at all, and a script that fails in every browser (a site's own
-mistake) doesn't turn the fix on.
-
-It also adds newer built-in functions that old engines lack.
-
-Limits: Brewser can only rewrite scripts it is allowed to read. That covers
-the site's own scripts and those from public CDNs, but not scripts another
-site serves without permission to read them.
-
-## What the ad blocker does
-
-- Stops scripts, frames, images and requests from about 49,000 known ad servers
-  (from [EasyList](https://easylist.to), the list used by uBlock Origin and Brave).
-- Blocks every popup and new window a page tries to open by itself.
-- Opens links meant for a new tab in the same screen, but only when you clicked them.
-- Finds invisible full-screen layers that catch your first click, removes them,
-  and clicks what was underneath.
-- When a fake play button or a "first click opens an ad" layer catches your
-  press, clicks again underneath, so one press reaches the real player.
-- Lets players embedded from video sites start with sound. Browsers normally
-  only allow that after you interacted with the player itself, and your
-  remote's presses land on the page around it.
-
-If a site misbehaves, turn ad blocking off for that site from the menu.
-
-Limits: no blocker catches everything. Ads served from a site's own servers can
-get through, and sites can change their tricks. Sites with paid-video copy
-protection (Netflix, Disney+ and similar) don't play in a TizenBrew module.
-
-## Updating
-
-TizenBrew loads Brewser from GitHub through the jsDelivr CDN. New versions can
-take up to a day to reach your TV because of the CDN's cache. Restart TizenBrew
-to pick them up. To get a specific version right away, remove the module and
-add it again as `node997/brewser@1.0.5` (with the version you want).
-
-## For developers
-
-Brewser is a TizenBrew *site modification* module (`packageType: "mods"`).
-TizenBrew opens `websiteURL` (the home page in `docs/`, served by GitHub Pages)
-and evaluates `dist/userScript.js` in every page and frame the TV loads after
-that. The top frame draws the cursor and menu, and every frame runs the ad
-blocker. The frames talk to each other with `postMessage`.
-
-TizenBrew sends `dist/userScript.js` to the TV again for every page and frame,
-and only once the page has started, so the file is kept small (about 50 KB):
-the bigger it is, the more of the page's own scripts run before Brewser does.
-Brewser loads the rest from jsDelivr, from the same version:
-
-- `dist/blocklist.txt`: the ad-server table, loaded as Brewser starts.
-- `dist/lower.js`: the TV fix's script rewriter (Sucrase), loaded only on
-  pages that need it. Babel is loaded from jsDelivr for the rare scripts
-  Sucrase can't handle.
-
-```bash
-npm install
-```
-
-```bash
-npm test          # builds, checks the output is ES5, runs the browser tests
-```
-
-```bash
-npm run bench     # cost per page with each block-list size on a throttled CPU
-```
-
-```bash
-npm run blocklist # refresh src/blocklist-data.js from EasyList
-```
-
-- `src/`: module source, bundled by Rollup and compiled by Babel to plain ES5 for 2017 TVs.
-- `dist/`: the built files (`userScript.js`, `blocklist.txt`, `lower.js`). They are committed, because jsDelivr serves the repository as-is.
-- `docs/`: the home page (GitHub Pages).
-- `test/`: Playwright tests. They inject the script the way TizenBrew does (DevTools `Runtime.evaluate` in every new context) and run it against fake sites with popup and overlay tricks, with video autoplay allowed only after user interaction (desktop Chrome's rule). The TV fix tests make the browser pretend to be an old engine, and use real players (Plyr, ArtPlayer).
-
-**Release:** bump `version` in `package.json`, run `npm test`, commit
-`dist/`, merge to `main`, and tag `vX.Y.Z`. Brewser loads its other files
-from that tag, so the tag must exist.
+To report a problem, open an [issue](https://github.com/node997/brewser/issues)
+with the grey line and the site's address.
 
 ## License
 
-MIT (see `LICENSE`). The block list is derived from EasyList and has its own
-license (see `THIRD_PARTY_NOTICES.md`).
+MIT (see `LICENSE`). The ad-server list is derived from EasyList and has its
+own license (see `THIRD_PARTY_NOTICES.md`).
+
+Developers: see [DEVELOPING.md](DEVELOPING.md).
