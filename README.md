@@ -124,8 +124,6 @@ that page. The most common notes:
 If holding OK does nothing at all, Brewser isn't running on that page: exit
 TizenBrew, open it again, and go back to the page.
 
-To report a problem, open an [issue](https://github.com/node997/brewser/issues)
-with the grey line and the site's address.
 
 ## License
 
